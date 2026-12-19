@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, FileText, LoaderCircle, MessageCircle, Star, Wifi } from "lucide-react";
 
 type PageData = {
@@ -102,10 +103,11 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
   if (!client) return <main className="public-missing"><div className="missing-mark public-brand">Tu opinión <span>me importa</span></div><h1>Esta página no está disponible.</h1><p>Revisa el enlace o vuelve a intentarlo más tarde.</p></main>;
 
   return <main className="review-page-shell">
-   <section className="review-experience" style={client.backgroundUrl ? { backgroundImage: `url("${client.backgroundUrl}")` } : undefined}>
-    <div className="review-image-blur" style={client.backgroundUrl ? { backgroundImage: `url("${client.backgroundUrl}")` } : undefined} />
-    <div className="review-vignette" />
-    <div className="review-content">
+    <div className="review-background-layer" aria-hidden="true">
+      {client.backgroundUrl && <Image src={client.backgroundUrl} alt="" fill priority sizes="100vw" className="review-background-image" />}
+      <div className="review-vignette" />
+    </div>
+    <section className="review-content">
       <div className="review-brand">Tu opinión <span>me importa</span></div>
       <div className="review-place"><div className="place-line" /><p>{client.placeName}</p><div className="place-line" /></div>
       <h1>{sent ? <>¡Gracias por<br /><em>compartir!</em></> : client.pageTitle}</h1>
@@ -128,8 +130,7 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
       {sent && <div className="thankyou-badge"><Check size={16} /> TU MENSAJE FUE ENVIADO DE FORMA PRIVADA</div>}
       {client.wifiSsid.trim() && <div className="wifi-public-card"><div className="wifi-public-icon"><Wifi size={18} /></div><div className="wifi-public-copy"><span>WIFI DEL LOCAL</span><b>{client.wifiSsid}</b></div>{client.wifiPassword && <button type="button" onClick={copyWifiPassword}>{wifiCopied ? <><Check size={14} /> ¡Copiada!</> : <>Copiar clave</>}</button>}</div>}
       <div className="review-footer"><span>GRACIAS POR AYUDARNOS A CRECER</span><span>HECHO POR <b>Juan Jesus</b></span></div>
-    </div>
-   </section>
+    </section>
     {catalogOpen && client.catalogImages.length > 0 && <div className="catalog-viewer" role="dialog" aria-modal="true" aria-label="Catálogo de imágenes" onMouseDown={(event) => { if (event.target === event.currentTarget) setCatalogOpen(false); }}>
       <button type="button" className="catalog-close" aria-label="Cerrar catálogo" onClick={() => setCatalogOpen(false)}><span>ESC</span><b>×</b></button>
       <div className="catalog-viewer-top"><span>{client.placeName}</span><span>MENÚ / CATÁLOGO</span></div>

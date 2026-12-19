@@ -113,3 +113,28 @@ body{overflow-x:hidden}
   .review-page-shell>.review-experience{width:100%;height:auto;min-height:100svh;aspect-ratio:auto;border-radius:0;box-shadow:none;padding:0;background-position:center;background-size:cover}
   .review-page-shell .review-content{height:auto;min-height:100svh;padding:40px 24px 25px;border-radius:0}
 }
+
+/* Public review page: fixed artwork behind a centered glass card. */
+.review-page-shell{position:relative;z-index:1;width:100%;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 16px;overflow-x:hidden;background:#10110f}
+.review-background-layer{position:fixed;inset:0;width:100%;height:100dvh;z-index:0;pointer-events:none;overflow:hidden;background:#10110f}
+.review-background-image{object-fit:cover;object-position:center;transform:scale(1.015)}
+.review-vignette{position:absolute;inset:0;background:linear-gradient(180deg,#080a08a6 0%,#11130e30 30%,#0b0d0ad1 100%),radial-gradient(ellipse at center,transparent 50%,#090b08a6 110%)}
+.review-page-shell .review-content{position:relative;z-index:1;width:min(430px,100%);height:auto;min-height:0;max-height:calc(100dvh - 48px);overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:30px 28px;background:rgba(18,19,17,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.14);border-radius:28px;box-shadow:0 24px 90px #0008;overscroll-behavior:contain}
+.review-page-shell .review-brand{position:static;top:auto;font-weight:750;font-size:12px;letter-spacing:.35px;color:#eeefe7}
+.review-page-shell .review-place,.review-page-shell .review-subtitle,.review-page-shell .rating-caption,.review-page-shell .private-feedback,.review-page-shell .thankyou-badge,.review-page-shell .catalog-primary-button,.review-page-shell .wifi-public-card{margin-top:0;margin-bottom:0}
+.review-page-shell .review-footer{position:static;inset:auto;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:2px;color:#bcbdaf;font-size:7px;letter-spacing:1.2px}
+.review-page-shell .review-footer b{color:var(--lime);font-size:12px}
+@media(min-width:768px),(orientation:landscape){
+  .review-page-shell{padding:24px}
+  .review-background-image{filter:blur(2px) contrast(1.08) saturate(.92);transform:scale(1.04)}
+  .review-vignette{background:linear-gradient(180deg,#080a08bd 0%,#11130e4a 32%,#0b0d0ae0 100%),radial-gradient(ellipse at center,transparent 10%,#090b08c2 110%)}
+  .review-page-shell .review-content{width:100%;max-width:430px;max-height:calc(100dvh - 48px);overflow-y:auto}
+}
+@media(max-width:440px) and (orientation:portrait){
+  .review-page-shell{padding:24px 16px}
+  .review-page-shell .review-content{padding:27px 20px;border-radius:25px}
+  .review-page-shell .review-content h1{font-size:39px}
+  .review-page-shell .rating-stars{gap:5px}
+  .review-page-shell .rating-stars button svg{width:29px}
+  .review-page-shell .review-footer{font-size:6px;letter-spacing:.8px}
+}
