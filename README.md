@@ -1,36 +1,17 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tu Opinión
 
-## Getting Started
+Aplicación de páginas de reseñas con filtro inteligente y bandeja de comentarios privados. Usa Next.js 16 App Router, Firebase Authentication, Firestore Admin y Firebase Storage.
 
-First, run the development server:
+## Configuración
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Copia `.env.example` a `.env.local` y completa la configuración web de Firebase, `ADMIN_EMAIL` y una cuenta de servicio en `FIREBASE_SERVICE_ACCOUNT_JSON` (JSON completo en una línea). La cuenta de servicio se usa solo en el servidor. También se puede usar Application Default Credentials y `FIREBASE_PROJECT_ID`.
+2. En Firebase Authentication habilita Google Sign-In y registra el dominio de desarrollo o producción. El correo de Google debe coincidir exactamente con `ADMIN_EMAIL`.
+3. Crea Firestore y Storage en el mismo proyecto. Publica `firestore.rules`; antes de publicar `storage.rules`, reemplaza `ADMIN_EMAIL_REPLACE_ME` por el correo configurado en `ADMIN_EMAIL`. Las reglas de Storage restringen las cargas a ese usuario, con imágenes y PDF de hasta 30 MB.
+4. Ejecuta `npm install`, `npm run dev` y abre `/admin`.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+La página de reseñas está disponible en `/resenas/{slug}`. En el panel puedes configurar un catálogo PDF o una galería de imágenes, además de los datos Wi‑Fi del local. El enlace de comentarios privados se crea desde el panel y usa un token aleatorio de alta entropía. Las consultas y escrituras de Firestore pasan por Route Handlers con Firebase Admin; fondos y catálogos se cargan desde el navegador a Storage con reglas que limitan las escrituras al administrador.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Verificación
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `npm run typecheck`
+- `npm run lint`

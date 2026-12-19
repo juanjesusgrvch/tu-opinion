@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All Firestore access is performed by trusted Route Handlers using Admin SDK.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

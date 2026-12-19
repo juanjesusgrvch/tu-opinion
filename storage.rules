@@ -1,0 +1,28 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'creators.srv2@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    match /backgrounds/{slug}/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource != null
+        && request.resource.size <= 30 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if isAdmin();
+    }
+
+    match /catalogs/{slug}/{fileName} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource != null
+        && request.resource.size <= 30 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)|application/pdf');
+      allow delete: if isAdmin();
+    }
+  }
+}
