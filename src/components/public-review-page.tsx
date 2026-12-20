@@ -114,7 +114,7 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
       <div className="review-footer"><span>GRACIAS POR AYUDARNOS A CRECER</span><span>HECHO POR <b>Juan Jesus</b></span></div>
     </section>
     {activeMenu && <div className="catalog-viewer" role="dialog" aria-modal="true" aria-label={activeMenu.label} onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveMenu(null); }}>
-      <button type="button" className="catalog-close" aria-label="Cerrar visor" onClick={() => setActiveMenu(null)}><span>ESC</span><b><X size={18} /></b></button>
+      <button type="button" className="catalog-close" aria-label="Cerrar" onClick={() => setActiveMenu(null)}><X size={18} /></button>
       <header className="catalog-viewer-top"><span>{client.placeName}</span><span>{activeMenu.label}</span></header>
       <div className="catalog-viewer-main images-mode"><button type="button" className="catalog-arrow catalog-arrow-left" aria-label="Imagen anterior" onClick={() => setCatalogIndex((index) => (index - 1 + catalogImageCount) % catalogImageCount)}><ArrowLeft size={19} /></button><CatalogImageFlipbook images={activeMenu.images} index={catalogIndex} onIndexChange={setCatalogIndex} /><button type="button" className="catalog-arrow catalog-arrow-right" aria-label="Imagen siguiente" onClick={() => setCatalogIndex((index) => (index + 1) % catalogImageCount)}><ArrowRight size={19} /></button></div>
       <footer className="catalog-viewer-bottom"><span>DESLIZA PARA EXPLORAR</span><div>{String(catalogIndex + 1).padStart(2, "0")} <i>/</i> {String(catalogImageCount).padStart(2, "0")}</div><span>{activeMenu.label.toUpperCase()}</span></footer>

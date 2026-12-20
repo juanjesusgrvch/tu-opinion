@@ -100,7 +100,8 @@ export function AdminDashboard() {
   const [newSlug, setNewSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [uploadingTarget, setUploadingTarget] = useState<"background" | `menu-${number}` | null>(null);
+  const uploading = uploadingTarget !== null;
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [qrValue, setQrValue] = useState("");
@@ -117,7 +118,7 @@ export function AdminDashboard() {
     setNewSlug("");
     setSlugEdited(false);
     setSaving(false);
-    setUploading(false);
+    setUploadingTarget(null);
     setNotice("");
     setQrValue("");
     setQrDataUrl("");
@@ -271,7 +272,7 @@ export function AdminDashboard() {
     if (file.size > 30 * 1024 * 1024) { setError("La imagen no puede superar los 30 MB."); return; }
     const previousPath = form.backgroundPath;
     const savedPath = clients.find((client) => client.slug === form.slug)?.backgroundPath;
-    setUploading(true);
+    setUploadingTarget("background");
     try {
       const uploaded = await uploadCloudinaryFile(user, file, `tu-opinion/backgrounds/${form.slug}`, "image");
       if (previousPath && previousPath !== savedPath && previousPath !== uploaded.path) {
@@ -280,7 +281,7 @@ export function AdminDashboard() {
       setForm((current) => ({ ...current, backgroundUrl: uploaded.url, backgroundPath: uploaded.path }));
       setNotice("Imagen cargada. Guarda la página para publicar el cambio.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "No se pudo cargar la imagen."); }
-    finally { setUploading(false); }
+    finally { setUploadingTarget(null); }
   }
 
   async function removeBackground() {
@@ -327,14 +328,14 @@ export function AdminDashboard() {
     const resource = button.type === "pdf" ? "raw" : "image";
     if (button.type === "pdf" && (selected.length !== 1 || selected[0].type !== "application/pdf")) { setError("Elige un archivo PDF."); return; }
     if (button.type === "images" && (button.images.length + selected.length > 20 || selected.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type)))) { setError("Usa hasta 20 imágenes JPG, PNG o WebP."); return; }
-    setUploading(true); setError("");
+    setUploadingTarget(`menu-${index}`); setError("");
     const uploaded: Array<{url:string;path:string}> = [];
     try {
       for (const file of selected) uploaded.push(await uploadCloudinaryFile(user, file, `tu-opinion/catalogs/${form.slug}`, resource));
       await updateMenuButton(index, button.type === "pdf" ? uploaded[0] : { images: [...button.images, ...uploaded] });
       setNotice("Archivo cargado. Guarda la página para publicar los cambios.");
     } catch (reason) { await Promise.allSettled(uploaded.map((file) => deleteCloudinaryFile(user, file.path, resource))); setError(reason instanceof Error ? reason.message : "No se pudo cargar el archivo."); }
-    finally { setUploading(false); }
+    finally { setUploadingTarget(null); }
   }
 
   async function deleteClient() {
@@ -444,7 +445,7 @@ export function AdminDashboard() {
                   <div className="background-editor">
                     <div className="background-preview" style={form.backgroundUrl ? { backgroundImage: `linear-gradient(180deg,rgba(8,10,8,.05),rgba(8,10,8,.58)),url("${form.backgroundUrl}")` } : undefined}>
                       {!form.backgroundUrl && <><div className="preview-text"><span>{form.placeName || "Tu lugar"}</span><b>{form.pageTitle}</b></div><div className="preview-stars">-…-…-…-…-…</div></>}
-                      {uploading && <div className="upload-overlay"><LoaderCircle className="spin" size={20} /> Subiendo imagenes¦</div>}
+                      {uploadingTarget === "background" && <div className="upload-overlay"><LoaderCircle className="spin" size={20} /> Subiendo imagen…</div>}
                     </div>
                     <div className="background-controls"><div><b>{form.backgroundUrl ? "Fondo listo" : "Personaliza el Fondo de la página"}</b><p>La imagen se adapta a móviles y escritorio, con un desenfoque y viñeta suaves.</p></div>
                       <label className={`upload-button ${uploading ? "disabled" : ""}`}><Upload size={15} /> {uploading ? "Subiendo..." : form.backgroundUrl ? "Cambiar imagen" : "Subir imagen"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={(event) => { void uploadBackground(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
@@ -453,7 +454,7 @@ export function AdminDashboard() {
                   </div>
                 </section>
                 <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">03</span><h2>Menú / Catálogo</h2></div><BookOpen size={16} className="optional-icon" /></div>
-                  {form.menuButtons.map((button, index) => <div className="menu-button-editor" key={index}><div className="field"><label>Nombre del botón</label><input value={button.label} maxLength={40} placeholder="Ver menú" onChange={(event) => void updateMenuButton(index, { label: event.target.value })} /></div><div className="field"><label>Tipo de contenido</label><select value={button.type} onChange={(event) => void updateMenuButton(index, { type: event.target.value as "pdf" | "images" | "link", url: "", path: "", images: [] })}><option value="pdf">PDF</option><option value="images">Imágenes</option><option value="link">Enlace externo</option></select></div>
+                  {form.menuButtons.map((button, index) => <div className="menu-button-editor" key={index}>{uploadingTarget === `menu-${index}` && <div className="catalog-upload-status" role="status"><LoaderCircle className="spin" size={16} /> Subiendo…</div>}<div className="field"><label>Nombre del botón</label><input value={button.label} maxLength={40} placeholder="Ver menú" onChange={(event) => void updateMenuButton(index, { label: event.target.value })} /></div><div className="field"><label>Tipo de contenido</label><select value={button.type} onChange={(event) => void updateMenuButton(index, { type: event.target.value as "pdf" | "images" | "link", url: "", path: "", images: [] })}><option value="pdf">PDF</option><option value="images">Imágenes</option><option value="link">Enlace externo</option></select></div>
                     {button.type === "link" && <div className="field"><label>URL externa</label><input type="url" value={button.url} placeholder="https://..." onChange={(event) => void updateMenuButton(index, { url: event.target.value })} /></div>}
                     {button.type === "pdf" && <div className="catalog-uploader"><div className="catalog-upload-copy"><FileText size={17} /><span><b>{button.path ? button.path.split("/").pop() : "Sube un archivo PDF"}</b><small>{button.path ? "PDF listo" : "Archivo PDF · máximo 30 MB"}</small></span></div><div className="catalog-file-actions">{button.url && <a href={button.url} target="_blank" rel="noopener noreferrer" className="text-action"><ExternalLink size={13} /> Vista previa</a>}<label className={`upload-button ${uploading ? "disabled" : ""}`}><Upload size={14} /> {button.url ? "Reemplazar PDF" : "Subir PDF"}<input type="file" accept="application/pdf,.pdf" disabled={uploading} onChange={(event) => { void uploadMenuFile(index, event.target.files); event.currentTarget.value = ""; }} /></label></div></div>}
                     {button.type === "images" && <div className="catalog-uploader"><span>{button.images.length} / 20 imágenes</span><label className={`upload-button ${uploading || button.images.length >= 20 ? "disabled" : ""}`}><Upload size={14} /> Añadir imágenes<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={uploading || button.images.length >= 20} onChange={(event) => { void uploadMenuFile(index, event.target.files); event.currentTarget.value = ""; }} /></label><div className="catalog-thumbnails">{button.images.map((image, imageIndex) => <div key={image.path} className="catalog-thumbnail"><div className="catalog-thumbnail-image" style={{ backgroundImage: `url("${image.url}")` }} /><button type="button" className="remove-menu-image" aria-label="Quitar imagen" onClick={() => void updateMenuButton(index, { images: button.images.filter((_, i) => i !== imageIndex) })}><X size={14} /></button></div>)}</div></div>}
@@ -470,7 +471,7 @@ export function AdminDashboard() {
                   <div className="field"><label>Enlace dinámico generado</label><input readOnly value={form.dynamicRedirectToken ? `${origin}/n/${form.dynamicRedirectToken}` : "Se generará al guardar el cliente"} /></div>
                   <div className="dynamic-link-actions"><button type="button" className="text-action" disabled={!form.dynamicRedirectToken} onClick={() => void copy(`${origin}/n/${form.dynamicRedirectToken}`)}><Copy size={13} /> Copiar enlace dinámico</button><button type="button" className="text-action" disabled={!form.dynamicRedirectToken} onClick={() => setQrValue(`${origin}/n/${form.dynamicRedirectToken}`)}><QrCode size={13} /> Generar QR</button></div>
                 </section>
-                <div className="save-row"><span>Los cambios se publican al guardar.</span><button className="primary-button" type="submit" disabled={saving || uploading}><Save size={16} />{saving ? "Guardando..." : "Guardar página"}</button></div>
+                <div className="save-row"><span>Los cambios se publican al guardar.</span><div className="save-row-actions">{notice && !error && <span className="save-confirmation" role="status">{notice}</span>}<button className="primary-button" type="submit" disabled={saving || uploading}><Save size={16} />{saving ? "Guardando..." : "Guardar página"}</button></div></div>
               </div>
 
               <div className="links-column"><section id="panel-card-share" className="panel-card share-card"><div className="panel-heading"><div><span className="step-number">03</span><h2>Listo para compartir</h2></div></div><p className="share-intro">Añade el enlace a tu tag NFC, imprímelo como QR o envíalo por mensaje.</p>
@@ -485,7 +486,8 @@ export function AdminDashboard() {
       </section>
 
       {creating && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setCreating(false)}><form className="create-modal" onSubmit={createClient}><button type="button" className="modal-close" onClick={() => setCreating(false)}><X size={18} /></button><div className="eyebrow">NUEVO ESPACIO</div><h2>Una nueva experiencia<br />empieza aquí.</h2><p>Cuéntanos el nombre del lugar. Podrás ajustar su enlace antes de crear la página.</p><div className="field"><label htmlFor="new-name">Nombre del lugar</label><input id="new-name" autoFocus value={newName} onChange={(event) => { const name = event.target.value; setNewName(name); if (!slugEdited) setNewSlug(slugify(name)); }} placeholder="Ej. Café Lumbre" required maxLength={120} /></div><div className="field"><label htmlFor="new-slug">Enlace personalizado</label><div className="slug-input"><span>/resenas/</span><input id="new-slug" value={newSlug} onChange={(event) => { setSlugEdited(true); setNewSlug(slugify(event.target.value)); }} placeholder="cafe-lumbre" required maxLength={70} /></div><small>Solo letras minúsculas, números y guiones.</small></div>{error && <div className="inline-error">{error}</div>}<button className="primary-button modal-submit" type="submit" disabled={saving}><Plus size={16} />{saving ? "Creando…" : "Crear página"}</button></form></div>}
-      {confirmDelete && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setConfirmDelete(false)}><div className="confirm-delete-modal"><div className="eyebrow">ELIMINAR CLIENTE</div><h2>¿De verdad quieres eliminar este cliente?</h2><p>{form.placeName}</p><div className="confirm-delete-actions"><button type="button" onClick={() => setConfirmDelete(false)}>Cancelar</button><button type="button" onClick={deleteClient} disabled={saving}>{saving ? "Eliminando..." : "Eliminar"}</button></div></div></div>}\n      {qrValue && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setQrValue("")}><div className="qr-modal"><button type="button" className="modal-close" onClick={() => setQrValue("")}><X size={18} /></button><div className="eyebrow">ESCANEA Y COMPARTE</div><h2>QR enlazado</h2>{qrDataUrl ? <Image src={qrDataUrl} alt="Código QR del enlace" width={205} height={205} unoptimized /> : <div className="qr-loading"><LoaderCircle className="spin" size={22} /></div>}<p>Descarga el código o escanéalo con la cámara de tu teléfono.</p><a className={`primary-button qr-download ${!qrDataUrl ? "disabled-download" : ""}`} href={qrDataUrl || undefined} download="tu-opinion-qr.png"><QrCode size={16} /> Descargar código QR</a></div></div>}
+      {confirmDelete && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setConfirmDelete(false)}><div className="confirm-delete-modal"><div className="eyebrow">ELIMINAR CLIENTE</div><h2>¿De verdad quieres eliminar este cliente?</h2><p>{form.placeName}</p><div className="confirm-delete-actions"><button type="button" onClick={() => setConfirmDelete(false)}>Cancelar</button><button type="button" onClick={deleteClient} disabled={saving}>{saving ? "Eliminando..." : "Eliminar"}</button></div></div></div>}
+      {qrValue && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setQrValue("")}><div className="qr-modal"><button type="button" className="modal-close" onClick={() => setQrValue("")}><X size={18} /></button><div className="eyebrow">ESCANEA Y COMPARTE</div><h2>QR enlazado</h2>{qrDataUrl ? <Image src={qrDataUrl} alt="Código QR del enlace" width={205} height={205} unoptimized /> : <div className="qr-loading"><LoaderCircle className="spin" size={22} /></div>}<p>Descarga el código o escanéalo con la cámara de tu teléfono.</p><a className={`primary-button qr-download ${!qrDataUrl ? "disabled-download" : ""}`} href={qrDataUrl || undefined} download="tu-opinion-qr.png"><QrCode size={16} /> Descargar código QR</a></div></div>}
     </main>
   );
 }
