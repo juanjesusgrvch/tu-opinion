@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, FileText, LoaderCircle, MessageCircle, Star, Wifi } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, FileText, LoaderCircle, MessageCircle, Star, Wifi, X } from "lucide-react";
+import { CatalogImageFlipbook } from "@/components/catalog-image-flipbook";
+import type { MenuButton } from "@/lib/client-utils";
 
 type PageData = {
   slug: string; placeName: string; pageTitle: string; googleMapsUrl: string; backgroundUrl: string;
-  catalogMode: "none" | "images" | "pdf"; catalogButtonLabel: string; catalogPdfUrl: string;
-  catalogPdfPath: string; catalogImages: Array<{ url: string; path: string }>; wifiSsid: string; wifiPassword: string;
+  menuButtons: MenuButton[]; wifiSsid: string; wifiPassword: string;
 };
 
 export function PublicReviewPage({ slug, initialClient }: { slug: string; initialClient: PageData }) {
@@ -19,13 +20,10 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
-  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [activeMenu, setActiveMenu] = useState<MenuButton | null>(null);
   const [catalogIndex, setCatalogIndex] = useState(0);
-  const [dragOffset, setDragOffset] = useState(0);
-  const [dragging, setDragging] = useState(false);
   const [wifiCopied, setWifiCopied] = useState(false);
-  const dragStart = useRef<number | null>(null);
-  const catalogImageCount = client?.catalogImages.length ?? 0;
+  const catalogImageCount = activeMenu?.images.length ?? 0;
 
   useEffect(() => {
     if (initialClient) return;
@@ -41,38 +39,16 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
   }
 
   useEffect(() => {
-    if (!catalogOpen) return;
+    if (!activeMenu) return;
     function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setCatalogOpen(false);
+      if (event.key === "Escape") setActiveMenu(null);
       if (event.key === "ArrowLeft") setCatalogIndex((index) => (index - 1 + catalogImageCount) % catalogImageCount);
       if (event.key === "ArrowRight") setCatalogIndex((index) => (index + 1) % catalogImageCount);
     }
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKey);
     return () => { document.body.style.overflow = ""; window.removeEventListener("keydown", handleKey); };
-  }, [catalogOpen, catalogImageCount]);
-
-  function startDrag(event: React.PointerEvent<HTMLDivElement>) {
-    dragStart.current = event.clientX;
-    setDragging(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-
-  function moveDrag(event: React.PointerEvent<HTMLDivElement>) {
-    if (dragStart.current !== null) setDragOffset(event.clientX - dragStart.current);
-  }
-
-  function endDrag() {
-    if (dragStart.current === null || catalogImageCount === 0) return;
-    if (Math.abs(dragOffset) > 55) {
-      setCatalogIndex((index) => dragOffset < 0
-        ? (index + 1) % catalogImageCount
-        : (index - 1 + catalogImageCount) % catalogImageCount);
-    }
-    dragStart.current = null;
-    setDragOffset(0);
-    setDragging(false);
-  }
+  }, [activeMenu, catalogImageCount]);
 
   async function copyWifiPassword() {
     if (!client?.wifiPassword) return;
@@ -117,8 +93,7 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
           {[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" role="radio" aria-checked={stars === value} aria-label={`${value} ${value === 1 ? "estrella" : "estrellas"}`} className={value <= (hovered || stars) ? "selected" : ""} onMouseEnter={() => setHovered(value)} onFocus={() => setHovered(value)} onBlur={() => setHovered(0)} onClick={() => chooseStars(value)}><Star size={32} fill="currentColor" strokeWidth={1.4} /></button>)}
         </div>
         <div className="rating-caption">{stars ? ["No fue lo esperado", "Podría ser mejor", "Estuvo bien", "¡Nos encantó!", "¡Inolvidable!"][stars - 1] : "TOCA PARA CALIFICAR"}</div>
-        {client.catalogMode === "pdf" && client.catalogPdfUrl && <a className="catalog-primary-button" href={client.catalogPdfUrl} target="_blank" rel="noopener noreferrer"><FileText size={17} /> {client.catalogButtonLabel || "Ver Menú"}<ArrowUpRight size={15} /></a>}
-        {client.catalogMode === "images" && client.catalogImages.length > 0 && <button type="button" className="catalog-primary-button" onClick={() => { setCatalogIndex(0); setCatalogOpen(true); }}><BookOpen size={17} /> {client.catalogButtonLabel || "Ver Menú"}<ArrowUpRight size={15} /></button>}
+        {client.menuButtons.map((button, index) => button.type === "link" ? <a key={index} className="catalog-primary-button" href={button.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} /> {button.label}</a> : button.type === "pdf" ? <button key={index} type="button" className="catalog-primary-button" disabled={!button.url} onClick={() => setActiveMenu(button)}><FileText size={17} /> {button.label}<ArrowUpRight size={15} /></button> : <button key={index} type="button" className="catalog-primary-button" disabled={!button.images.length} onClick={() => { setCatalogIndex(0); setActiveMenu(button); }}><BookOpen size={17} /> {button.label}<ArrowUpRight size={15} /></button>)}
         {stars > 0 && stars <= 3 && <form className="private-feedback" onSubmit={submitReview}>
           <label htmlFor="private-comment"><MessageCircle size={16} /> Cuéntanos qué podemos mejorar</label>
           <textarea id="private-comment" value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Tu opinión nos ayuda a crecer…" maxLength={2000} required minLength={2} />
@@ -131,16 +106,10 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
       {client.wifiSsid.trim() && <div className="wifi-public-card"><div className="wifi-public-icon"><Wifi size={18} /></div><div className="wifi-public-copy"><span>WIFI DEL LOCAL</span><b>{client.wifiSsid}</b></div>{client.wifiPassword && <button type="button" onClick={copyWifiPassword}>{wifiCopied ? <><Check size={14} /> ¡Copiada!</> : <>Copiar clave</>}</button>}</div>}
       <div className="review-footer"><span>GRACIAS POR AYUDARNOS A CRECER</span><span>HECHO POR <b>Juan Jesus</b></span></div>
     </section>
-    {catalogOpen && client.catalogImages.length > 0 && <div className="catalog-viewer" role="dialog" aria-modal="true" aria-label="Catálogo de imágenes" onMouseDown={(event) => { if (event.target === event.currentTarget) setCatalogOpen(false); }}>
-      <button type="button" className="catalog-close" aria-label="Cerrar catálogo" onClick={() => setCatalogOpen(false)}><span>ESC</span><b>×</b></button>
-      <div className="catalog-viewer-top"><span>{client.placeName}</span><span>MENÚ / CATÁLOGO</span></div>
-      <button type="button" className="catalog-arrow catalog-arrow-left" aria-label="Imagen anterior" onClick={() => setCatalogIndex((index) => (index - 1 + client.catalogImages.length) % client.catalogImages.length)}><ArrowLeft size={19} /></button>
-      <div className={`catalog-page ${dragging ? "is-dragging" : ""}`} style={{ transform: dragOffset ? `translateX(${dragOffset * 0.42}px) perspective(1200px) rotateY(${dragOffset < 0 ? -Math.min(Math.abs(dragOffset) / 12, 12) : Math.min(dragOffset / 12, 12)}deg) scale(${1 - Math.min(Math.abs(dragOffset) / 2200, 0.07)})` : undefined }} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
-        <div className="catalog-page-art" role="img" aria-label={`Página ${catalogIndex + 1} del catálogo`} style={{ backgroundImage: `url("${client.catalogImages[catalogIndex].url}")` }} />
-        <span className="catalog-page-number">{String(catalogIndex + 1).padStart(2, "0")}</span>
-      </div>
-      <button type="button" className="catalog-arrow catalog-arrow-right" aria-label="Imagen siguiente" onClick={() => setCatalogIndex((index) => (index + 1) % client.catalogImages.length)}><ArrowRight size={19} /></button>
-      <div className="catalog-viewer-bottom"><span>DESLIZA PARA EXPLORAR</span><div>{String(catalogIndex + 1).padStart(2, "0")} <i>/</i> {String(client.catalogImages.length).padStart(2, "0")}</div><span>{client.catalogButtonLabel.toUpperCase()}</span></div>
+    {activeMenu && <div className="catalog-viewer" role="dialog" aria-modal="true" aria-label={activeMenu.label} onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveMenu(null); }}>
+      <button type="button" className="catalog-close" aria-label="Cerrar visor" onClick={() => setActiveMenu(null)}><span>ESC</span><b><X size={18} /></b></button>
+      <div className="catalog-viewer-top"><span>{client.placeName}</span><span>{activeMenu.label}</span></div>
+      {activeMenu.type === "pdf" ? <iframe className="catalog-pdf-frame" src={activeMenu.url} title={activeMenu.label} /> : <><button type="button" className="catalog-arrow catalog-arrow-left" aria-label="Imagen anterior" onClick={() => setCatalogIndex((index) => (index - 1 + catalogImageCount) % catalogImageCount)}><ArrowLeft size={19} /></button><CatalogImageFlipbook images={activeMenu.images} index={catalogIndex} onIndexChange={setCatalogIndex} /><button type="button" className="catalog-arrow catalog-arrow-right" aria-label="Imagen siguiente" onClick={() => setCatalogIndex((index) => (index + 1) % catalogImageCount)}><ArrowRight size={19} /></button><div className="catalog-viewer-bottom"><span>DESLIZA PARA EXPLORAR</span><div>{String(catalogIndex + 1).padStart(2, "0")} <i>/</i> {String(catalogImageCount).padStart(2, "0")}</div><span>{activeMenu.label.toUpperCase()}</span></div></>}
     </div>}
   </main>;
 }
