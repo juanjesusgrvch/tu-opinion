@@ -11,7 +11,9 @@ const config = {
 
 export const isFirebaseConfigured = Object.values(config).every(Boolean);
 export const firebaseApp = isFirebaseConfigured
-  ? getApps().length ? getApp() : initializeApp(config)
+  ? getApps().length
+    ? getApp()
+    : initializeApp(config)
   : null;
 export const firebaseAuth = firebaseApp ? getAuth(firebaseApp) : null;
 export const googleProvider = new GoogleAuthProvider();

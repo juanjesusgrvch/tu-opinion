@@ -6,12 +6,14 @@ function getAdminApp() {
   if (getApps().length) return getApps()[0];
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   const projectId = process.env.FIREBASE_PROJECT_ID || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+
   if (raw) {
     const serviceAccount = JSON.parse(raw) as {
       project_id?: string;
       client_email: string;
       private_key: string;
     };
+
     return initializeApp({
       credential: cert({
         projectId: projectId || serviceAccount.project_id,
@@ -21,6 +23,7 @@ function getAdminApp() {
       projectId: projectId || serviceAccount.project_id,
     });
   }
+
   return initializeApp({ credential: applicationDefault(), projectId });
 }
 
