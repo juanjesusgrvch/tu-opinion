@@ -17,6 +17,8 @@ export async function GET(_request: Request, context: Context) {
       menuButtons: data.menuButtons || [],
       wifiSsid: data.wifiSsid || "",
       wifiPassword: data.wifiPassword || "",
+      dynamicRedirectToken: data.dynamicRedirectToken || "",
+      dynamicRedirectUrl: data.dynamicRedirectUrl || "",
     },
   }, { headers: { "Cache-Control": "no-store" } });
 }

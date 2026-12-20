@@ -2,6 +2,7 @@ export type MenuButton = { label: string; type: "pdf" | "images" | "link"; url: 
 export type ClientRecord = {
   slug: string; placeName: string; pageTitle: string; googleMapsUrl: string; backgroundUrl: string; backgroundPath: string;
   menuButtons: MenuButton[]; wifiSsid: string; wifiPassword: string; privateCommentsToken: string;
+  dynamicRedirectToken: string; dynamicRedirectUrl: string;
   createdAt: string | null; updatedAt: string | null;
 };
 export async function authenticatedFetch(user: { getIdToken: () => Promise<string> }, input: RequestInfo | URL, init: RequestInit = {}) {
