@@ -22,7 +22,7 @@ export function CatalogImageFlipbook({ images, index, onIndexChange }: { images:
   return <div className={`catalog-flipbook ${zoomed ? "is-zoomed" : ""}`}>
     {/* @ts-expect-error react-pageflip's component props are not generic in its published types */}
     <FlipBook key={`${images.length}-${zoomed}`} width={470} height={650} size="stretch" minWidth={270} maxWidth={650} minHeight={380} maxHeight={820} showCover={false} mobileScrollSupport={!zoomed} useMouseEvents={!zoomed} swipeDistance={zoomed ? 99999 : 35} onFlip={(event: { data: number }) => onIndexChange(event.data)} startPage={index}>
-      {images.map((image, pageIndex) => <div className="catalog-flip-page" key={image.path || image.url}><img src={image.url} alt={`Página ${pageIndex + 1} del catálogo`} draggable={false} /><span>{String(pageIndex + 1).padStart(2, "0")}</span></div>)}
+      {(Array.isArray(images) ? images : []).map((image, pageIndex) => <div className="catalog-flip-page" key={image.path || image.url}><img src={image.url} alt={`Página ${pageIndex + 1} del catálogo`} draggable={false} /><span>{String(pageIndex + 1).padStart(2, "0")}</span></div>)}
     </FlipBook>
   </div>;
 }

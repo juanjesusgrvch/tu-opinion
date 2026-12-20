@@ -24,6 +24,9 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
   const [catalogIndex, setCatalogIndex] = useState(0);
   const [wifiCopied, setWifiCopied] = useState(false);
   const catalogImageCount = activeMenu?.images.length ?? 0;
+  const menuButtons = Array.isArray(client?.menuButtons)
+    ? client.menuButtons.filter((button) => button && typeof button === "object").map((button) => ({ ...button, images: Array.isArray(button.images) ? button.images : [] }))
+    : [];
 
   useEffect(() => {
     if (initialClient) return;
@@ -90,10 +93,10 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
       {!sent && <>
         <p className="review-subtitle">¿Cómo estuvo tu visita?</p>
         <div className="rating-stars" role="radiogroup" aria-label="Califica tu experiencia" onMouseLeave={() => setHovered(0)}>
-          {[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" role="radio" aria-checked={stars === value} aria-label={`${value} ${value === 1 ? "estrella" : "estrellas"}`} className={value <= (hovered || stars) ? "selected" : ""} onMouseEnter={() => setHovered(value)} onFocus={() => setHovered(value)} onBlur={() => setHovered(0)} onClick={() => chooseStars(value)}><Star size={32} fill="currentColor" strokeWidth={1.4} /></button>)}
+          {(Array.isArray([1, 2, 3, 4, 5]) ? [1, 2, 3, 4, 5] : []).map((value) => <button key={value} type="button" role="radio" aria-checked={stars === value} aria-label={`${value} ${value === 1 ? "estrella" : "estrellas"}`} className={value <= (hovered || stars) ? "selected" : ""} onMouseEnter={() => setHovered(value)} onFocus={() => setHovered(value)} onBlur={() => setHovered(0)} onClick={() => chooseStars(value)}><Star size={32} fill="currentColor" strokeWidth={1.4} /></button>)}
         </div>
         <div className="rating-caption">{stars ? ["No fue lo esperado", "Podría ser mejor", "Estuvo bien", "¡Nos encantó!", "¡Inolvidable!"][stars - 1] : "TOCA PARA CALIFICAR"}</div>
-        {client.menuButtons.map((button, index) => button.type === "link" ? <a key={index} className="catalog-primary-button" href={button.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} /> {button.label}</a> : button.type === "pdf" ? <button key={index} type="button" className="catalog-primary-button" disabled={!button.url} onClick={() => setActiveMenu(button)}><FileText size={17} /> {button.label}<ArrowUpRight size={15} /></button> : <button key={index} type="button" className="catalog-primary-button" disabled={!button.images.length} onClick={() => { setCatalogIndex(0); setActiveMenu(button); }}><BookOpen size={17} /> {button.label}<ArrowUpRight size={15} /></button>)}
+        {(Array.isArray(menuButtons) ? menuButtons : []).map((button, index) => button.type === "link" ? <a key={index} className="catalog-primary-button" href={button.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} /> {button.label}</a> : button.type === "pdf" ? <button key={index} type="button" className="catalog-primary-button" disabled={!button.url} onClick={() => setActiveMenu(button)}><FileText size={17} /> {button.label}<ArrowUpRight size={15} /></button> : <button key={index} type="button" className="catalog-primary-button" disabled={!button.images.length} onClick={() => { setCatalogIndex(0); setActiveMenu(button); }}><BookOpen size={17} /> {button.label}<ArrowUpRight size={15} /></button>)}
         {stars > 0 && stars <= 3 && <form className="private-feedback" onSubmit={submitReview}>
           <label htmlFor="private-comment"><MessageCircle size={16} /> Cuéntanos qué podemos mejorar</label>
           <textarea id="private-comment" value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Tu opinión nos ayuda a crecer…" maxLength={2000} required minLength={2} />

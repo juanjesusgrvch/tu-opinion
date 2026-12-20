@@ -14,7 +14,10 @@ export async function GET(_request: Request, context: Context) {
       pageTitle: data.pageTitle,
       googleMapsUrl: data.googleMapsUrl,
       backgroundUrl: data.backgroundUrl,
-      menuButtons: data.menuButtons || [],
+      menuButtons: (Array.isArray(data.menuButtons) ? data.menuButtons : []).map((button) => ({
+        ...button,
+        images: Array.isArray(button?.images) ? button.images : [],
+      })),
       wifiSsid: data.wifiSsid || "",
       wifiPassword: data.wifiPassword || "",
       dynamicRedirectToken: data.dynamicRedirectToken || "",
