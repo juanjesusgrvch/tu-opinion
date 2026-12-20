@@ -11,6 +11,10 @@ type PageData = {
   menuButtons: MenuButton[]; wifiSsid: string; wifiPassword: string;
 };
 
+function isSafeHttpUrl(value: string) {
+  try { return ["http:", "https:"].includes(new URL(value).protocol); } catch { return false; }
+}
+
 export function PublicReviewPage({ slug, initialClient }: { slug: string; initialClient: PageData }) {
   const [client, setClient] = useState<PageData | null>(initialClient);
   const [loadError, setLoadError] = useState(false);
@@ -96,7 +100,7 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
           {(Array.isArray([1, 2, 3, 4, 5]) ? [1, 2, 3, 4, 5] : []).map((value) => <button key={value} type="button" role="radio" aria-checked={stars === value} aria-label={`${value} ${value === 1 ? "estrella" : "estrellas"}`} className={value <= (hovered || stars) ? "selected" : ""} onMouseEnter={() => setHovered(value)} onFocus={() => setHovered(value)} onBlur={() => setHovered(0)} onClick={() => chooseStars(value)}><Star size={32} fill="currentColor" strokeWidth={1.4} /></button>)}
         </div>
         <div className="rating-caption">{stars ? ["No fue lo esperado", "Podría ser mejor", "Estuvo bien", "¡Nos encantó!", "¡Inolvidable!"][stars - 1] : "TOCA PARA CALIFICAR"}</div>
-        {(Array.isArray(menuButtons) ? menuButtons : []).map((button, index) => button.type === "link" ? <a key={index} className="catalog-primary-button" href={button.url} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={17} /> {button.label}</a> : button.type === "pdf" ? <button key={index} type="button" className="catalog-primary-button" disabled={!button.url} onClick={() => setActiveMenu(button)}><FileText size={17} /> {button.label}<ArrowUpRight size={15} /></button> : <button key={index} type="button" className="catalog-primary-button" disabled={!button.images.length} onClick={() => { setCatalogIndex(0); setActiveMenu(button); }}><BookOpen size={17} /> {button.label}<ArrowUpRight size={15} /></button>)}
+        {(Array.isArray(menuButtons) ? menuButtons : []).map((button, index) => button.type === "link" || button.type === "pdf" ? <a key={index} className="catalog-primary-button" href={isSafeHttpUrl(button.url) ? button.url : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!isSafeHttpUrl(button.url)} onClick={(event) => { if (!isSafeHttpUrl(button.url)) event.preventDefault(); }}>{button.type === "pdf" ? <FileText size={17} /> : <ArrowUpRight size={17} />} {button.label}<ArrowUpRight size={15} /></a> : <button key={index} type="button" className="catalog-primary-button" disabled={!button.images.length} onClick={() => { setCatalogIndex(0); setActiveMenu(button); }}><BookOpen size={17} /> {button.label}<ArrowUpRight size={15} /></button>)}
         {stars > 0 && stars <= 3 && <form className="private-feedback" onSubmit={submitReview}>
           <label htmlFor="private-comment"><MessageCircle size={16} /> Cuéntanos qué podemos mejorar</label>
           <textarea id="private-comment" value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Tu opinión nos ayuda a crecer…" maxLength={2000} required minLength={2} />
@@ -111,11 +115,9 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
     </section>
     {activeMenu && <div className="catalog-viewer" role="dialog" aria-modal="true" aria-label={activeMenu.label} onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveMenu(null); }}>
       <button type="button" className="catalog-close" aria-label="Cerrar visor" onClick={() => setActiveMenu(null)}><span>ESC</span><b><X size={18} /></b></button>
-      <header className="catalog-viewer-top"><span>{client.placeName}</span><span>{activeMenu.label}</span>{activeMenu.type === "pdf" && <a href={activeMenu.url} target="_blank" rel="noopener noreferrer">Abrir PDF <ArrowUpRight size={14} /></a>}</header>
-      <div className={`catalog-viewer-main ${activeMenu.type === "pdf" ? "pdf-mode" : "images-mode"}`}>
-        {activeMenu.type === "pdf" ? <iframe className="catalog-pdf-frame" src={activeMenu.url} title={activeMenu.label} /> : <><button type="button" className="catalog-arrow catalog-arrow-left" aria-label="Imagen anterior" onClick={() => setCatalogIndex((index) => (index - 1 + catalogImageCount) % catalogImageCount)}><ArrowLeft size={19} /></button><CatalogImageFlipbook images={activeMenu.images} index={catalogIndex} onIndexChange={setCatalogIndex} /><button type="button" className="catalog-arrow catalog-arrow-right" aria-label="Imagen siguiente" onClick={() => setCatalogIndex((index) => (index + 1) % catalogImageCount)}><ArrowRight size={19} /></button></>}
-      </div>
-      {activeMenu.type === "images" && <footer className="catalog-viewer-bottom"><span>DESLIZA PARA EXPLORAR</span><div>{String(catalogIndex + 1).padStart(2, "0")} <i>/</i> {String(catalogImageCount).padStart(2, "0")}</div><span>{activeMenu.label.toUpperCase()}</span></footer>}
+      <header className="catalog-viewer-top"><span>{client.placeName}</span><span>{activeMenu.label}</span></header>
+      <div className="catalog-viewer-main images-mode"><button type="button" className="catalog-arrow catalog-arrow-left" aria-label="Imagen anterior" onClick={() => setCatalogIndex((index) => (index - 1 + catalogImageCount) % catalogImageCount)}><ArrowLeft size={19} /></button><CatalogImageFlipbook images={activeMenu.images} index={catalogIndex} onIndexChange={setCatalogIndex} /><button type="button" className="catalog-arrow catalog-arrow-right" aria-label="Imagen siguiente" onClick={() => setCatalogIndex((index) => (index + 1) % catalogImageCount)}><ArrowRight size={19} /></button></div>
+      <footer className="catalog-viewer-bottom"><span>DESLIZA PARA EXPLORAR</span><div>{String(catalogIndex + 1).padStart(2, "0")} <i>/</i> {String(catalogImageCount).padStart(2, "0")}</div><span>{activeMenu.label.toUpperCase()}</span></footer>
     </div>}
   </main>;
 }
