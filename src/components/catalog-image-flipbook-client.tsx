@@ -15,11 +15,11 @@ const FlipPage = forwardRef<HTMLDivElement, FlipPageProps>(function FlipPage({ i
 });
 
 export default function CatalogImageFlipbookClient({ images, index, onIndexChange }: Props) {
-  const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const bookRef = useRef<FlipBookHandle | null>(null);
   const transformRef = useRef<ReactZoomPanPinchRef>(null);
   const [dimensions, setDimensions] = useState({ pageWidth: 0, pageHeight: 0 });
-  const [aspectRatio, setAspectRatio] = useState(470 / 650);
+  const [aspectRatio, setAspectRatio] = useState(3 / 4);
   const [isZoomed, setIsZoomed] = useState(false);
   const [isMultiTouch, setIsMultiTouch] = useState(false);
   const gestureLocked = isZoomed || isMultiTouch;
@@ -34,23 +34,30 @@ export default function CatalogImageFlipbookClient({ images, index, onIndexChang
   }, [safeImages]);
 
   useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
+    const stage = stageRef.current?.parentElement;
+    if (!stage) return;
     let frame = 0;
     const measure = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const rect = element.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const availableWidth = Math.max(280, Math.floor(rect.width - 16));
-        const availableHeight = Math.max(320, Math.floor(rect.height - 16));
-        const pageWidth = Math.min(availableWidth, 720, availableHeight * aspectRatio);
-        const pageHeight = pageWidth / aspectRatio;
-        if (pageWidth > 0 && pageHeight > 0) setDimensions({ pageWidth: Math.floor(pageWidth), pageHeight: Math.floor(pageHeight) });
+        const styles = window.getComputedStyle(stage);
+        const horizontalPadding = Number.parseFloat(styles.paddingLeft) + Number.parseFloat(styles.paddingRight);
+        const verticalPadding = Number.parseFloat(styles.paddingTop) + Number.parseFloat(styles.paddingBottom);
+        const availableWidth = Math.max(0, stage.clientWidth - horizontalPadding);
+        const availableHeight = Math.max(0, stage.clientHeight - verticalPadding);
+        if (availableWidth <= 0 || availableHeight <= 0) return;
+        const ratio = aspectRatio || 0.72;
+        let pageWidth = Math.min(availableWidth, 760);
+        let pageHeight = Math.floor(pageWidth / ratio);
+        if (pageHeight > availableHeight) {
+          pageHeight = availableHeight;
+          pageWidth = Math.floor(pageHeight * ratio);
+        }
+        if (pageWidth >= 120 && pageHeight >= 120) setDimensions({ pageWidth, pageHeight });
       });
     };
     const observer = new ResizeObserver(measure);
-    observer.observe(element);
+    observer.observe(stage);
     window.addEventListener("resize", measure);
     window.addEventListener("orientationchange", measure);
     measure();
@@ -78,11 +85,11 @@ export default function CatalogImageFlipbookClient({ images, index, onIndexChang
   const onZoomStop = useCallback((ref: ReactZoomPanPinchRef) => setIsZoomed(ref.state.scale > 1.02), []);
   const pagesReady = dimensions.pageWidth > 0 && dimensions.pageHeight > 0 && safeImages.length > 0;
 
-  return <div ref={containerRef} className="catalog-stage" onTouchStartCapture={(event) => setIsMultiTouch(event.touches.length >= 2)} onTouchEndCapture={(event) => setIsMultiTouch(event.touches.length >= 2)}>
-    <TransformWrapper ref={transformRef} initialScale={1} minScale={1} maxScale={3.5} centerOnInit centerZoomedOut limitToBounds doubleClick={{ mode: "toggle", step: 1.5 }} pinch={{ step: 5 }} autoAlignment={{ sizeX: 0, sizeY: 0, velocityAlignmentTime: 250 }} zoomAnimation={{ animationTime: 220, animationType: "easeOut" }} panning={{ disabled: !gestureLocked }} onTransform={onTransform} onZoomStop={onZoomStop}>
-      <TransformComponent wrapperClass="catalog-transform-viewport" contentClass="catalog-transform-content" wrapperStyle={{ width: "100%", height: "100%" }} contentStyle={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        {!pagesReady ? <div className="catalog-stage-placeholder" aria-label="Cargando catálogo" /> : safeImages.length === 1 ? <div className="catalog-single-page" style={{ width: dimensions.pageWidth, height: dimensions.pageHeight }}><img src={safeImages[0].url} alt="Página 1 del catálogo" draggable={false} /><span>01</span></div> : <div className={`catalog-flipbook-inner ${gestureLocked ? "gestures-locked" : ""}`} style={{ width: dimensions.pageWidth, height: dimensions.pageHeight }}>
-          <HTMLFlipBook key={`${dimensions.pageWidth}x${dimensions.pageHeight}`} ref={bookRef} className="catalog-flipbook" style={{}} width={dimensions.pageWidth} height={dimensions.pageHeight} size="fixed" minWidth={dimensions.pageWidth} maxWidth={dimensions.pageWidth} minHeight={dimensions.pageHeight} maxHeight={dimensions.pageHeight} startPage={Math.min(index, safeImages.length - 1)} drawShadow showPageCorners maxShadowOpacity={0.5} flippingTime={550} swipeDistance={25} usePortrait={true} useMouseEvents mobileScrollSupport={false} showCover={false} autoSize={false} startZIndex={0} clickEventForward={false} disableFlipByClick={false} onFlip={(event: { data: number }) => {
+  return <div ref={stageRef} className="catalog-stage" onTouchStartCapture={(event) => setIsMultiTouch(event.touches.length >= 2)} onTouchEndCapture={(event) => setIsMultiTouch(event.touches.length >= 2)}>
+    <TransformWrapper ref={transformRef} initialScale={1} minScale={1} maxScale={3.5} centerOnInit={true} centerZoomedOut={true} limitToBounds={true} doubleClick={{ mode: "toggle", step: 1.6 }} pinch={{ step: 5 }} autoAlignment={{ sizeX: 0, sizeY: 0, velocityAlignmentTime: 240 }} zoomAnimation={{ animationTime: 220, animationType: "easeOut" }} panning={{ disabled: !gestureLocked }} onTransform={onTransform} onZoomStop={onZoomStop}>
+      <TransformComponent wrapperClass="catalog-transform-viewport" contentClass="catalog-transform-content" wrapperStyle={{ width: "100%", height: "100%", overflow: "hidden" }} contentStyle={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {!pagesReady ? <div className="catalog-stage-placeholder" aria-label="Cargando catálogo" /> : safeImages.length === 1 ? <div className="catalog-single-page" style={{ width: dimensions.pageWidth, height: dimensions.pageHeight }}><img src={safeImages[0].url} alt="Página 1 del catálogo" draggable={false} /><span>01</span></div> : <div className={`catalog-book-frame ${gestureLocked ? "gestures-locked" : ""}`} style={{ width: dimensions.pageWidth, height: dimensions.pageHeight, position: "relative" }}>
+          <HTMLFlipBook key={`${dimensions.pageWidth}x${dimensions.pageHeight}`} ref={bookRef} className="catalog-flipbook" style={{}} width={dimensions.pageWidth} height={dimensions.pageHeight} size="fixed" minWidth={dimensions.pageWidth} maxWidth={dimensions.pageWidth} minHeight={dimensions.pageHeight} maxHeight={dimensions.pageHeight} startPage={Math.min(index, safeImages.length - 1)} drawShadow={true} showPageCorners={true} maxShadowOpacity={0.45} flippingTime={480} swipeDistance={20} usePortrait={true} useMouseEvents={true} mobileScrollSupport={false} showCover={false} autoSize={false} startZIndex={0} clickEventForward={false} disableFlipByClick={false} onFlip={(event: { data: number }) => {
             if (gestureLocked) { try { transformRef.current?.resetTransform(220); } catch { /* safe while unmounting */ } setIsZoomed(false); }
             onIndexChange(event.data);
           }}>
