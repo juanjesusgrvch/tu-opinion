@@ -102,8 +102,8 @@ export default function CatalogImageFlipbookClient({
         const availH = Math.max(0, Math.floor(rect.height - padY));
         if (availW < 120 || availH < 120) return;
 
-        const ratio = aspectRatio || 0.75;
-        const maxBookW = isSmallOrMedium ? availW : Math.min(availW, 760);
+        const ratio = Math.min(aspectRatio || 0.75, 0.78);
+        const maxBookW = isSmallOrMedium ? availW : Math.min(availW, 560);
 
         let pageWidth = maxBookW;
         let pageHeight = Math.floor(pageWidth / ratio);
@@ -111,6 +111,11 @@ export default function CatalogImageFlipbookClient({
         if (pageHeight > availH) {
           pageHeight = availH;
           pageWidth = Math.floor(pageHeight * ratio);
+        }
+
+        // Respaldo final: asegura altura estrictamente mayor que el ancho
+        if (pageWidth >= pageHeight) {
+          pageWidth = Math.floor(pageHeight * 0.78);
         }
 
         if (pageWidth >= 120 && pageHeight >= 120) {
