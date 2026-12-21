@@ -423,7 +423,7 @@ export function AdminDashboard() {
         <header className="topbar">
           <div className="topbar-leading">
             <button type="button" className="sidebar-toggle desktop-sidebar-toggle" aria-label={sidebarCollapsed ? "Mostrar menú" : "Ocultar menú"} aria-expanded={!sidebarCollapsed} aria-controls="admin-sidebar" onClick={toggleSidebar}>{sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</button>
-            <button type="button" className="sidebar-toggle mobile-sidebar-toggle" aria-label="Abrir menú" aria-expanded={mobileMenuOpen} aria-controls="admin-sidebar" onClick={() => setMobileMenuOpen(true)}><Menu size={20} /></button>
+            <button type="button" className="sidebar-toggle mobile-sidebar-toggle" aria-label={mobileMenuOpen ? "Cerrar menú" : "Abrir menú"} aria-expanded={mobileMenuOpen} aria-controls="admin-sidebar" onClick={() => setMobileMenuOpen((open) => !open)}><Menu size={20} /></button>
             <div className="topbar-desktop-label"><span className="breadcrumb">PÁGINAS <span>/</span> {form.placeName || "GENERAL"}</span><div className="topbar-subtitle">Panel de administración</div></div>
             <div className="topbar-mobile-label"><span className="topbar-mobile-brand">Tu opinión <span>me importa</span></span></div>
           </div>
