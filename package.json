@@ -21,8 +21,7 @@
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-pageflip": "^2.0.3",
-    "react-zoom-pan-pinch": "^4.4.0",
+    "swiper": "^14.5.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
