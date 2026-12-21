@@ -113,14 +113,12 @@ export default function CatalogImageFlipbookClient({
           pageWidth = Math.floor(pageHeight * ratio);
         }
 
-        // Respaldo final: asegura altura estrictamente mayor que el ancho
         if (pageWidth >= pageHeight) {
           pageWidth = Math.floor(pageHeight * 0.78);
         }
 
         if (pageWidth >= 120 && pageHeight >= 120) {
           setDimensions((prev) => {
-            // Evita remontar el libro por micro-cambios de la barra del navegador móvil
             if (
               Math.abs(prev.pageWidth - pageWidth) < 4 &&
               Math.abs(prev.pageHeight - pageHeight) < 4
@@ -258,7 +256,7 @@ const onTransform = useCallback(
                 style={{ width: "100%", height: "100%" }}
                 width={dimensions.pageWidth}
                 height={dimensions.pageHeight}
-                size="stretch"
+                size="fixed"
                 minWidth={dimensions.pageWidth}
                 maxWidth={dimensions.pageWidth}
                 minHeight={dimensions.pageHeight}
@@ -270,7 +268,7 @@ const onTransform = useCallback(
                 flippingTime={480}
                 swipeDistance={20}
                 usePortrait={true}
-                autoSize={true}
+                autoSize={false}
                 useMouseEvents={true}
                 mobileScrollSupport={false}
                 showCover={false}
