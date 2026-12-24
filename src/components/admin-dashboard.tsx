@@ -77,7 +77,7 @@ function getServerSidebarCollapsedSnapshot() {
 
 const emptyClient = (slug = ""): ClientRecord => ({
   slug, placeName: "", pageTitle: "¿Te gusta este lugar?", googleMapsUrl: "",
-  backgroundUrl: "", backgroundPath: "", menuButtons: [], wifiSsid: "", wifiPassword: "",
+  backgroundUrl: "", backgroundPath: "", menuButtons: [], wifiSsid: "", wifiPassword: "", socialLinks: {},
   privateCommentsToken: "", dynamicRedirectToken: "", dynamicRedirectUrl: "", createdAt: null, updatedAt: null,
 });
 
@@ -252,6 +252,7 @@ export function AdminDashboard() {
           placeName: form.placeName, pageTitle: form.pageTitle, googleMapsUrl: form.googleMapsUrl,
           backgroundUrl: form.backgroundUrl, backgroundPath: form.backgroundPath,
           menuButtons: form.menuButtons, wifiSsid: form.wifiSsid, wifiPassword: form.wifiPassword,
+          socialLinks: form.socialLinks || {},
           dynamicRedirectUrl: form.dynamicRedirectUrl,
         }),
       });
@@ -466,7 +467,11 @@ export function AdminDashboard() {
                   <div className="field"><label htmlFor="wifiPassword">Contraseña</label><input id="wifiPassword" value={form.wifiPassword} onChange={(event) => updateForm("wifiPassword", event.target.value)} maxLength={256} placeholder="Déjalo vacío si es una red abierta" /></div>
                   <p className="optional-description">La tarjeta Wi-Fi solo se mostrará si el nombre de la red tiene contenido.</p>
                 </section>
-                <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">05</span><h2>Enlace dinámico para tag NFC</h2></div><ExternalLink size={16} className="optional-icon" /></div>
+                <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">05</span><h2>Redes sociales</h2></div><ExternalLink size={16} className="optional-icon" /></div>
+                  {([ ["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["tiktok", "TikTok"], ["youtube", "YouTube"] ] as const).map(([key, label]) => <div className="field" key={key}><label htmlFor={`social-${key}`}>{label}</label><input id={`social-${key}`} type="url" value={form.socialLinks?.[key] || ""} onChange={(event) => updateForm("socialLinks", { ...form.socialLinks, [key]: event.target.value })} placeholder="https://..." /></div>)}
+                  <p className="optional-description">Solo se mostrarán las redes con un enlace.</p>
+                </section>
+                <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">06</span><h2>Enlace dinámico para tag NFC</h2></div><ExternalLink size={16} className="optional-icon" /></div>
                   <div className="dynamic-url-input"><div className="field"><label htmlFor="dynamicRedirectUrl">Pegar enlace</label><input id="dynamicRedirectUrl" type="url" value={form.dynamicRedirectUrl} onChange={(event) => updateForm("dynamicRedirectUrl", event.target.value)} placeholder="https://..." /></div><button type="button" className="upload-button" onClick={() => void pasteDynamicUrl()}>Pegar</button></div>
                   <div className="field"><label>Enlace dinámico generado</label><input readOnly value={form.dynamicRedirectToken ? `${origin}/n/${form.dynamicRedirectToken}` : "Se generará al guardar el cliente"} /></div>
                   <div className="dynamic-link-actions"><button type="button" className="text-action" disabled={!form.dynamicRedirectToken} onClick={() => void copy(`${origin}/n/${form.dynamicRedirectToken}`)}><Copy size={13} /> Copiar enlace dinámico</button><button type="button" className="text-action" disabled={!form.dynamicRedirectToken} onClick={() => setQrValue(`${origin}/n/${form.dynamicRedirectToken}`)}><QrCode size={13} /> Generar QR</button></div>

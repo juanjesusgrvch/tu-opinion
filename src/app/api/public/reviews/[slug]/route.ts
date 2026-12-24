@@ -1,6 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { z } from "zod";
 import { adminDb } from "@/lib/firebase-admin";
+import { normalizeSocialLinks } from "@/lib/client-utils";
 
 const reviewSchema = z.object({
   stars: z.number().int().min(1).max(3),
@@ -26,6 +27,7 @@ export async function GET(_request: Request, context: Context) {
       })),
       wifiSsid: data.wifiSsid || "",
       wifiPassword: data.wifiPassword || "",
+      socialLinks: normalizeSocialLinks(data.socialLinks),
     },
   }, { headers: { "Cache-Control": "no-store" } });
 }

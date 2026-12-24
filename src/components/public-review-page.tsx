@@ -9,7 +9,15 @@ import type { MenuButton } from "@/lib/client-utils";
 type PageData = {
   slug: string; placeName: string; pageTitle: string; googleMapsUrl: string; backgroundUrl: string;
   menuButtons: MenuButton[]; wifiSsid: string; wifiPassword: string;
+  socialLinks?: { instagram?: string; facebook?: string; linkedin?: string; tiktok?: string; youtube?: string };
 };
+const socials = [
+  { key: "instagram", label: "Instagram", path: <><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="18" cy="6" r=".8" fill="currentColor" stroke="none"/></> },
+  { key: "facebook", label: "Facebook", path: <path d="M14 21v-8h3l.5-4H14V7c0-1.2.4-2 2-2h2V1.4C17.3 1.2 16.3 1 15 1c-3.2 0-5 1.9-5 5.4V9H7v4h3v8z"/> },
+  { key: "linkedin", label: "LinkedIn", path: <><path d="M5 9v12M5 5v.1M10 21v-7c0-2.8 5-3.2 5 0v7M10 9v12M19 21v-7c0-6-8-6-9-2"/></> },
+  { key: "tiktok", label: "TikTok", path: <path d="M15 3v11a4 4 0 1 1-4-4M15 3c.5 3 2.5 5 5 5"/> },
+  { key: "youtube", label: "YouTube", path: <><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none"/></> },
+] as const;
 
 function isSafeHttpUrl(value: string) {
   try { return ["http:", "https:"].includes(new URL(value).protocol); } catch { return false; }
@@ -97,7 +105,7 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
       {!sent && <>
         <p className="review-subtitle">¿Cómo estuvo tu visita?</p>
         <div className="rating-stars" role="radiogroup" aria-label="Califica tu experiencia" onMouseLeave={() => setHovered(0)}>
-          {(Array.isArray([1, 2, 3, 4, 5]) ? [1, 2, 3, 4, 5] : []).map((value) => <button key={value} type="button" role="radio" aria-checked={stars === value} aria-label={`${value} ${value === 1 ? "estrella" : "estrellas"}`} className={value <= (hovered || stars) ? "selected" : ""} onMouseEnter={() => setHovered(value)} onFocus={() => setHovered(value)} onBlur={() => setHovered(0)} onClick={() => chooseStars(value)}><Star size={32} fill="currentColor" strokeWidth={1.4} /></button>)}
+          {[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" role="radio" aria-checked={stars === value} aria-label={`${value} ${value === 1 ? "estrella" : "estrellas"}`} className={value <= (hovered || stars) ? "selected" : ""} onMouseEnter={() => setHovered(value)} onFocus={() => setHovered(value)} onBlur={() => setHovered(0)} onClick={() => chooseStars(value)}><Star size={42} fill="currentColor" strokeWidth={1.4} /></button>)}
         </div>
         <div className="rating-caption">{stars ? ["No fue lo esperado", "Podría ser mejor", "Estuvo bien", "¡Nos encantó!", "¡Inolvidable!"][stars - 1] : "TOCA PARA CALIFICAR"}</div>
         {(Array.isArray(menuButtons) ? menuButtons : []).map((button, index) => button.type === "link" || button.type === "pdf" ? <a key={index} className="catalog-primary-button" href={isSafeHttpUrl(button.url) ? button.url : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!isSafeHttpUrl(button.url)} onClick={(event) => { if (!isSafeHttpUrl(button.url)) event.preventDefault(); }}>{button.type === "pdf" ? <FileText size={17} /> : <ArrowUpRight size={17} />} {button.label}<ArrowUpRight size={15} /></a> : <button key={index} type="button" className="catalog-primary-button" disabled={!button.images.length} onClick={() => { setCatalogIndex(0); setActiveMenu(button); }}><BookOpen size={17} /> {button.label}<ArrowUpRight size={15} /></button>)}
@@ -111,6 +119,7 @@ export function PublicReviewPage({ slug, initialClient }: { slug: string; initia
       </>}
       {sent && <div className="thankyou-badge"><Check size={16} /> TU MENSAJE FUE ENVIADO DE FORMA PRIVADA</div>}
       {client.wifiSsid.trim() && <div className="wifi-public-card"><div className="wifi-public-icon"><Wifi size={18} /></div><div className="wifi-public-copy"><span>WIFI DEL LOCAL</span><b>{client.wifiSsid}</b></div>{client.wifiPassword && <button type="button" onClick={copyWifiPassword}>{wifiCopied ? <><Check size={14} /> ¡Copiada!</> : <>Copiar clave</>}</button>}</div>}
+      {socials.some(({ key }) => client.socialLinks?.[key]?.trim()) && <div className="review-social-links" aria-label="Redes sociales">{socials.map(({ key, label, path }) => { const url = client.socialLinks?.[key]?.trim(); return url && isSafeHttpUrl(url) ? <a key={key} href={url} target="_blank" rel="noopener noreferrer" aria-label={label}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{path}</svg></a> : null; })}</div>}
       <div className="review-footer"><span>GRACIAS POR AYUDARNOS A CRECER</span><span>HECHO POR <b>Juan Jesus</b></span></div>
     </section>
     {activeMenu && <div className="catalog-viewer" role="dialog" aria-modal="true" aria-label={activeMenu.label} onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveMenu(null); }}>

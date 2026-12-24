@@ -316,5 +316,18 @@ body{overflow-x:hidden}
     display: none;
   }
 }
+
+/* Public review refinements */
+.review-page-shell .review-content h1{font-size:clamp(22px,6.2vw,34px);letter-spacing:-.9px;line-height:1.1;white-space:nowrap;max-width:100%}
+.review-page-shell .rating-stars{gap:8px}
+.review-page-shell .rating-stars button{min-width:48px;min-height:52px;padding:4px;color:#c4c7b9;transition:transform .2s ease,color .2s ease,filter .2s ease}
+.review-page-shell .rating-stars button.selected{color:var(--lime);filter:drop-shadow(0 0 10px rgba(228,255,107,.35))}
+.review-page-shell .rating-stars button svg{width:42px;height:42px}
+.private-feedback textarea{font-size:16px;line-height:1.5}
+.review-social-links{display:flex;align-items:center;justify-content:center;gap:9px;margin:0 auto}
+.review-social-links a{width:36px;height:36px;display:grid;place-items:center;border:1px solid rgba(255,255,255,.14);border-radius:50%;background:rgba(255,255,255,.05);color:#e5e6dc;transition:border-color .18s ease,color .18s ease,transform .18s ease}
+.review-social-links a:hover{border-color:var(--lime);color:var(--lime);transform:translateY(-1px)}
+.review-social-links svg{width:17px;height:17px}
+@media(max-width:440px) and (orientation:portrait){.review-page-shell .review-content h1{font-size:clamp(22px,6.2vw,27px)}.review-page-shell .rating-stars{gap:4px}.review-page-shell .rating-stars button{min-width:43px;min-height:48px;padding:2px}.review-page-shell .rating-stars button svg{width:38px;height:38px}}
 /* Swiper catalog viewer: one full-size page with native zoom. */
 .catalog-stage,.catalog-swiper,.catalog-swiper .swiper-wrapper,.catalog-swiper .swiper-slide,.catalog-swiper .swiper-zoom-container{width:100%;height:100%;min-width:0;min-height:0}.catalog-swiper{overflow:hidden;position:relative}.catalog-swiper .swiper-slide{overflow:hidden}.catalog-swiper .swiper-zoom-container{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}.catalog-swiper .swiper-zoom-container img{display:block;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;pointer-events:none}.catalog-swiper .catalog-page-badge{position:absolute;right:12px;bottom:10px;z-index:2;padding:4px 7px;background:#11120fa8;color:#fff;font:9px var(--font-geist-mono),monospace;pointer-events:none}

@@ -1,4 +1,5 @@
 import { adminDb } from "@/lib/firebase-admin";
+import { normalizeSocialLinks } from "@/lib/client-utils";
 
 type Context = { params: Promise<{ slug: string }> };
 
@@ -20,6 +21,7 @@ export async function GET(_request: Request, context: Context) {
       })),
       wifiSsid: data.wifiSsid || "",
       wifiPassword: data.wifiPassword || "",
+      socialLinks: normalizeSocialLinks(data.socialLinks),
       dynamicRedirectToken: data.dynamicRedirectToken || "",
       dynamicRedirectUrl: data.dynamicRedirectUrl || "",
     },
