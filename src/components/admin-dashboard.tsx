@@ -1,11 +1,11 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import QRCode from "qrcode";
 import Image from "next/image";
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import {
-  ArrowUpRight, BookOpen, ChevronDown, ChevronUp, Copy, ExternalLink, FileText,
+  ArrowUpRight, BookOpen, ChevronDown, ChevronUp, Copy, ExternalLink, FileText, Link2,
   LoaderCircle, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen,
   Plus, QrCode, Save, Trash2, Upload, Wifi, X,
 } from "lucide-react";
@@ -13,6 +13,7 @@ import { authenticatedFetch, slugify, type ClientRecord } from "@/lib/client-uti
 import { firebaseAuth, googleProvider, isFirebaseConfigured } from "@/lib/firebase-client";
 
 type UploadResourceType = "image" | "raw";
+type DynamicLink = { id: string; label: string; targetUrl: string; createdAt?: string | null; updatedAt?: string | null };
 type SignedUpload = { signature: string; timestamp: number; cloudName: string; apiKey: string; folder: string };
 
 async function uploadCloudinaryFile(user: User, file: File, folder: string, resourceType: UploadResourceType) {
@@ -76,7 +77,7 @@ function getServerSidebarCollapsedSnapshot() {
 }
 
 const emptyClient = (slug = ""): ClientRecord => ({
-  slug, placeName: "", pageTitle: "¿Te gusta este lugar?", googleMapsUrl: "",
+  slug, placeName: "", pageTitle: "Â¿Te gusta este lugar?", googleMapsUrl: "",
   backgroundUrl: "", backgroundPath: "", menuButtons: [], wifiSsid: "", wifiPassword: "", socialLinks: {},
   privateCommentsToken: "", dynamicRedirectToken: "", dynamicRedirectUrl: "", createdAt: null, updatedAt: null,
 });
@@ -107,6 +108,10 @@ export function AdminDashboard() {
   const [qrValue, setQrValue] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState("");
+  const [activeModule, setActiveModule] = useState<"pages" | "links">("pages");
+  const [dynamicLinks, setDynamicLinks] = useState<DynamicLink[]>([]);
+  const [linkDrafts, setLinkDrafts] = useState<Record<string, Pick<DynamicLink, "label" | "targetUrl">>>({});
+  const [newLink, setNewLink] = useState({ label: "", targetUrl: "" });
 
   const clearDashboardState = useCallback(() => {
     setClients([]);
@@ -190,6 +195,21 @@ export function AdminDashboard() {
     return () => { cancelled = true; };
   }, [user, clearDashboardState]);
 
+  const loadDynamicLinks = useCallback(async () => {
+    if (!user) return;
+    const response = await authenticatedFetch(user, "/api/admin/dynamic-links");
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "No se pudieron cargar los enlaces.");
+    const result = payload.links as DynamicLink[];
+    setDynamicLinks(result);
+    setLinkDrafts(Object.fromEntries(result.map((link) => [link.id, { label: link.label, targetUrl: link.targetUrl }])));
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || activeModule !== "links") return;
+    loadDynamicLinks().catch((reason) => setError(reason instanceof Error ? reason.message : "No se pudieron cargar los enlaces."));
+  }, [user, activeModule, loadDynamicLinks]);
+
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const reviewUrl = useMemo(() => form.slug ? `${origin}/resenas/${form.slug}` : "", [form.slug, origin]);
   const privateUrl = useMemo(() => form.slug && form.privateCommentsToken
@@ -200,7 +220,7 @@ export function AdminDashboard() {
     let cancelled = false;
     QRCode.toDataURL(qrValue, { width: 360, margin: 2, color: { dark: "#11120f", light: "#ffffff" } })
       .then((dataUrl) => { if (!cancelled) setQrDataUrl(dataUrl); })
-      .catch(() => { if (!cancelled) setError("No se pudo generar el código QR."); });
+      .catch(() => { if (!cancelled) setError("No se pudo generar el cÃ³digo QR."); });
     return () => { cancelled = true; };
   }, [qrValue]);
 
@@ -259,8 +279,8 @@ export function AdminDashboard() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "No se pudieron guardar los cambios.");
       setClients((current) => current.map((client) => client.slug === form.slug ? { ...form } : client));
-      setNotice((current) => current || "Página guardada correctamente.");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "No se pudo guardar la página."); }
+      setNotice((current) => current || "PÃ¡gina guardada correctamente.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "No se pudo guardar la pÃ¡gina."); }
     finally { setSaving(false); }
   }
 
@@ -280,7 +300,7 @@ export function AdminDashboard() {
         await deleteCloudinaryFile(user, previousPath, "image");
       }
       setForm((current) => ({ ...current, backgroundUrl: uploaded.url, backgroundPath: uploaded.path }));
-      setNotice("Imagen cargada. Guarda la página para publicar el cambio.");
+      setNotice("Imagen cargada. Guarda la pÃ¡gina para publicar el cambio.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "No se pudo cargar la imagen."); }
     finally { setUploadingTarget(null); }
   }
@@ -310,14 +330,42 @@ export function AdminDashboard() {
     catch { setError("No se pudo copiar el enlace."); }
   }
 
-  async function pasteDynamicUrl() {
+  async function createDynamicLink(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user) return;
+    setSaving(true); setError(""); setNotice("");
     try {
-      const value = await navigator.clipboard.readText();
-      updateForm("dynamicRedirectUrl", value.trim());
-      setNotice("Enlace pegado.");
-    } catch {
-      setError("El navegador no permitió leer el portapapeles. Pega el enlace manualmente.");
-    }
+      const response = await authenticatedFetch(user, "/api/admin/dynamic-links", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newLink) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "No se pudo crear el enlace.");
+      setNewLink({ label: "", targetUrl: "" }); await loadDynamicLinks(); setNotice("Enlace creado y guardado.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "No se pudo crear el enlace."); }
+    finally { setSaving(false); }
+  }
+
+  async function saveDynamicLink(id: string) {
+    if (!user) return;
+    const draft = linkDrafts[id]; if (!draft) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await authenticatedFetch(user, `/api/admin/dynamic-links/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draft) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "No se pudo guardar el enlace.");
+      setDynamicLinks((current) => current.map((link) => link.id === id ? { ...link, ...draft } : link)); setNotice("Enlace guardado.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "No se pudo guardar el enlace."); }
+    finally { setSaving(false); }
+  }
+
+  async function deleteDynamicLink(id: string) {
+    if (!user) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const response = await authenticatedFetch(user, `/api/admin/dynamic-links/${id}`, { method: "DELETE" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "No se pudo eliminar el enlace.");
+      setDynamicLinks((current) => current.filter((link) => link.id !== id)); setNotice("Enlace eliminado.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "No se pudo eliminar el enlace."); }
+    finally { setSaving(false); }
   }
 
   async function updateMenuButton(index: number, patch: Partial<ClientRecord["menuButtons"][number]>) {
@@ -328,13 +376,13 @@ export function AdminDashboard() {
     const button = form.menuButtons[index]; const selected = Array.from(files);
     const resource = button.type === "pdf" ? "raw" : "image";
     if (button.type === "pdf" && (selected.length !== 1 || selected[0].type !== "application/pdf")) { setError("Elige un archivo PDF."); return; }
-    if (button.type === "images" && (button.images.length + selected.length > 20 || selected.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type)))) { setError("Usa hasta 20 imágenes JPG, PNG o WebP."); return; }
+    if (button.type === "images" && (button.images.length + selected.length > 20 || selected.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type)))) { setError("Usa hasta 20 imÃ¡genes JPG, PNG o WebP."); return; }
     setUploadingTarget(`menu-${index}`); setError("");
     const uploaded: Array<{url:string;path:string}> = [];
     try {
       for (const file of selected) uploaded.push(await uploadCloudinaryFile(user, file, `tu-opinion/catalogs/${form.slug}`, resource));
       await updateMenuButton(index, button.type === "pdf" ? uploaded[0] : { images: [...button.images, ...uploaded] });
-      setNotice("Archivo cargado. Guarda la página para publicar los cambios.");
+      setNotice("Archivo cargado. Guarda la pÃ¡gina para publicar los cambios.");
     } catch (reason) { await Promise.allSettled(uploaded.map((file) => deleteCloudinaryFile(user, file.path, resource))); setError(reason instanceof Error ? reason.message : "No se pudo cargar el archivo."); }
     finally { setUploadingTarget(null); }
   }
@@ -373,9 +421,9 @@ export function AdminDashboard() {
   if (authStatus !== "authorized" || !user) return (
     <main className="auth-shell">
       <div className="login-card">
-        <span className="brand-mark">Tu opinión <span>me importa</span></span>
-        <div className="eyebrow">PANEL DE ADMINISTRACIÓN</div>
-        <h1>Todas las Reseñas<br /><span>bajo control.</span></h1>
+        <span className="brand-mark">Tu opiniÃ³n <span>me importa</span></span>
+        <div className="eyebrow">PANEL DE ADMINISTRACIÃ“N</div>
+        <h1>Todas las ReseÃ±as<br /><span>bajo control.</span></h1>
         <p>Ingreso de Administrador</p>
         {!isFirebaseConfigured && <div className="inline-error">Configura Firebase en las variables de entorno para habilitar el acceso.</div>}
         <button className="google-button" disabled={!firebaseAuth || !isFirebaseConfigured} onClick={() => {
@@ -390,10 +438,10 @@ export function AdminDashboard() {
             setUser(null);
             authorizationDeniedRef.current = false;
             setAuthStatus("unauthenticated");
-            setError(reason instanceof Error ? reason.message : "No se pudo iniciar sesión.");
+            setError(reason instanceof Error ? reason.message : "No se pudo iniciar sesiÃ³n.");
           });
         }}>
-          <GoogleGlyph /> Iniciar sesión con Google
+          <GoogleGlyph /> Iniciar sesiÃ³n con Google
         </button>
         {error && <div className="inline-error">{error}</div>}
         <div className="login-foot"><span className="status-dot" /> Acceso privado</div>
@@ -404,82 +452,78 @@ export function AdminDashboard() {
 
   return (
     <main className={`dashboard-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
-      {mobileMenuOpen && <button type="button" className="sidebar-backdrop" aria-label="Cerrar menú" onClick={() => setMobileMenuOpen(false)} />}
+      {mobileMenuOpen && <button type="button" className="sidebar-backdrop" aria-label="Cerrar menÃº" onClick={() => setMobileMenuOpen(false)} />}
       <aside id="admin-sidebar" className={`sidebar ${mobileMenuOpen ? "is-open" : ""}`}>
-        <div className="sidebar-mobile-header"><a className="brand-mark sidebar-drawer-brand" href="/admin"><span className="brand-main">Tu opinión</span><span className="brand-accent">me importa</span></a><button type="button" className="sidebar-close" aria-label="Cerrar menú" onClick={() => setMobileMenuOpen(false)}><X size={19} /></button></div>
-        <a className="brand-mark sidebar-brand" href="/admin"><span className="brand-main">Tu opinión</span><span className="brand-accent">me importa</span></a>
+        <div className="sidebar-mobile-header"><a className="brand-mark sidebar-drawer-brand" href="/admin"><span className="brand-main">Tu opiniÃ³n</span><span className="brand-accent">me importa</span></a><button type="button" className="sidebar-close" aria-label="Cerrar menÃº" onClick={() => setMobileMenuOpen(false)}><X size={19} /></button></div>
+        <a className="brand-mark sidebar-brand" href="/admin"><span className="brand-main">Tu opiniÃ³n</span><span className="brand-accent">me importa</span></a>
         <div className="sidebar-label">ESPACIO DE TRABAJO</div>
-        <div className="side-section-title">TUS PÁGINAS <span>{String(clients.length).padStart(2, "0")}</span></div>
+        <div className="side-section-title">TUS PÃGINAS <span>{String(clients.length).padStart(2, "0")}</span></div>
         <div className="client-nav">
-          {clients.map((client) => <button key={client.slug} className={`client-nav-item ${client.slug === activeSlug ? "active" : ""}`} onClick={() => { activeSlugRef.current = client.slug; setActiveSlug(client.slug); setForm({ ...client }); setError(""); setNotice(""); setMobileMenuOpen(false); }}>
+          {clients.map((client) => <button key={client.slug} className={`client-nav-item ${client.slug === activeSlug && activeModule === "pages" ? "active" : ""}`} onClick={() => { activeSlugRef.current = client.slug; setActiveSlug(client.slug); setForm({ ...client }); setActiveModule("pages"); setError(""); setNotice(""); setMobileMenuOpen(false); }}>
             <span className="client-avatar">{client.placeName.slice(0, 1).toUpperCase()}</span><span className="client-nav-copy"><b>{client.placeName}</b></span><ArrowUpRight size={14} />
           </button>)}
-          {!clients.length && <div className="nav-empty">Tus páginas aparecerán aquí.</div>}
+          {!clients.length && <div className="nav-empty">Tus pÃ¡ginas aparecerÃ¡n aquÃ­.</div>}
         </div>
         <button className="new-client-button" onClick={() => { setCreating(true); setMobileMenuOpen(false); }}><Plus size={16} /> Nuevo cliente</button>
-        <div className="sidebar-bottom"><div className="admin-profile"><div className="profile-avatar">{user.displayName?.slice(0, 1) || "A"}</div><span><b>{user.displayName || "Administrador"}</b><small>{user.email}</small></span></div><button className="logout-button" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={() => firebaseAuth && signOut(firebaseAuth)}><LogOut size={17} /></button></div>
+        <button className={`module-nav-button ${activeModule === "links" ? "active" : ""}`} onClick={() => { setActiveModule("links"); setError(""); setNotice(""); setMobileMenuOpen(false); }}><Link2 size={15} /> Enlaces dinÃ¡micos <ArrowUpRight size={13} /></button>
+        <div className="sidebar-bottom"><div className="admin-profile"><div className="profile-avatar">{user.displayName?.slice(0, 1) || "A"}</div><span><b>{user.displayName || "Administrador"}</b><small>{user.email}</small></span></div><button className="logout-button" aria-label="Cerrar sesiÃ³n" title="Cerrar sesiÃ³n" onClick={() => firebaseAuth && signOut(firebaseAuth)}><LogOut size={17} /></button></div>
       </aside>
 
       <section className="dashboard-main">
         <header className="topbar">
           <div className="topbar-leading">
-            <button type="button" className="sidebar-toggle desktop-sidebar-toggle" aria-label={sidebarCollapsed ? "Mostrar menú" : "Ocultar menú"} aria-expanded={!sidebarCollapsed} aria-controls="admin-sidebar" onClick={toggleSidebar}>{sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</button>
-            <button type="button" className="sidebar-toggle mobile-sidebar-toggle" aria-label={mobileMenuOpen ? "Cerrar menú" : "Abrir menú"} aria-expanded={mobileMenuOpen} aria-controls="admin-sidebar" onClick={() => setMobileMenuOpen((open) => !open)}><Menu size={20} /></button>
-            <div className="topbar-desktop-label"><span className="breadcrumb">PÁGINAS <span>/</span> {form.placeName || "GENERAL"}</span><div className="topbar-subtitle">Panel de administración</div></div>
-            <div className="topbar-mobile-label"><span className="topbar-mobile-brand">Tu opinión <span>me importa</span></span></div>
+            <button type="button" className="sidebar-toggle desktop-sidebar-toggle" aria-label={sidebarCollapsed ? "Mostrar menÃº" : "Ocultar menÃº"} aria-expanded={!sidebarCollapsed} aria-controls="admin-sidebar" onClick={toggleSidebar}>{sidebarCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}</button>
+            <button type="button" className="sidebar-toggle mobile-sidebar-toggle" aria-label={mobileMenuOpen ? "Cerrar menÃº" : "Abrir menÃº"} aria-expanded={mobileMenuOpen} aria-controls="admin-sidebar" onClick={() => setMobileMenuOpen((open) => !open)}><Menu size={20} /></button>
+            <div className="topbar-desktop-label"><span className="breadcrumb">{activeModule === "links" ? "MÃ“DULOS / ENLACES DINÃMICOS" : `PÃGINAS / ${form.placeName || "GENERAL"}`}</span><div className="topbar-subtitle">Panel de administraciÃ³n</div></div>
+            <div className="topbar-mobile-label"><span className="topbar-mobile-brand">Tu opiniÃ³n <span>me importa</span></span></div>
           </div>
           <div className="topbar-actions"><a className="topbar-help" href="https://support.google.com/business/answer/7035772" target="_blank" rel="noreferrer">Centro de ayuda <ExternalLink size={13} /></a><button type="button" className="topbar-new-client" aria-label="Nuevo cliente" onClick={() => { setCreating(true); setMobileMenuOpen(false); }}><Plus size={19} /></button></div>
         </header>
         <div className="dashboard-content">
-          <div className="page-heading"><div className="page-heading-copy"><div className="eyebrow">GESTIÓN DE PÁGINA</div><h1>{form.placeName || "Bienvenido"}</h1><p>Configura la experiencia que verán tus clientes al escanear el tag.</p></div>{form.slug && <div className="heading-actions"><button type="submit" form="client-editor-form" className="primary-button heading-save-button" disabled={saving || uploading}><Save size={15} /> Guardar cambios</button><button type="button" className="links-jump-button" onClick={() => document.getElementById("panel-card-share")?.scrollIntoView({ behavior: "smooth", block: "center" })}>Enlaces</button><button type="button" className="delete-client-button" onClick={() => setConfirmDelete(true)} disabled={saving}><Trash2 size={14} /> Eliminar</button><a className="preview-link" href={reviewUrl} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Abrir página <ArrowUpRight size={14} /></a></div>}</div>
+          {activeModule === "pages" && <><div className="page-heading"><div className="page-heading-copy"><div className="eyebrow">GESTIÃ“N DE PÃGINA</div><h1>{form.placeName || "Bienvenido"}</h1><p>Configura la experiencia que verÃ¡n tus clientes al escanear el tag.</p></div>{form.slug && <div className="heading-actions"><button type="submit" form="client-editor-form" className="primary-button heading-save-button" disabled={saving || uploading}><Save size={15} /> Guardar cambios</button><button type="button" className="links-jump-button" onClick={() => document.getElementById("panel-card-share")?.scrollIntoView({ behavior: "smooth", block: "center" })}>Enlaces</button><button type="button" className="delete-client-button" onClick={() => setConfirmDelete(true)} disabled={saving}><Trash2 size={14} /> Eliminar</button><a className="preview-link" href={reviewUrl} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Abrir pÃ¡gina <ArrowUpRight size={14} /></a></div>}</div>
           {(error || notice) && <div className={`toast ${error ? "toast-error" : "toast-success"}`}><span>{error || notice}</span><button onClick={() => { setError(""); setNotice(""); }}><X size={16} /></button></div>}
-          {!form.slug ? <div className="empty-state"><div className="empty-icon"><MapPin size={23} /></div><h2>Crea tu primera página</h2><p>Configura una página de reseñas para un lugar y tendrás todo listo para compartir.</p><button className="primary-button" onClick={() => setCreating(true)}><Plus size={16} /> Nuevo cliente</button></div> : <>
+          {!form.slug ? <div className="empty-state"><div className="empty-icon"><MapPin size={23} /></div><h2>Crea tu primera pÃ¡gina</h2><p>Configura una pÃ¡gina de reseÃ±as para un lugar y tendrÃ¡s todo listo para compartir.</p><button className="primary-button" onClick={() => setCreating(true)}><Plus size={16} /> Nuevo cliente</button></div> : <>
             <form id="client-editor-form" onSubmit={savePage} className="editor-grid">
               <div className="editor-column">
-                <section className="panel-card"><div className="panel-heading"><div><span className="step-number">01</span><h2>Información de la página</h2></div><span className="panel-hint">Visible para tus clientes</span></div>
-                  <div className="field"><label htmlFor="pageTitle">Título de la página</label><input id="pageTitle" value={form.pageTitle} onChange={(event) => updateForm("pageTitle", event.target.value)} placeholder="¿Te gusta este lugar?" required maxLength={140} /></div>
-                  <div className="field"><label htmlFor="placeName">Nombre del lugar</label><input id="placeName" value={form.placeName} onChange={(event) => updateForm("placeName", event.target.value)} placeholder="Peluquería Apollo" required maxLength={120} /></div>
-                  <div className="field"><label htmlFor="mapsUrl">Enlace de Google Maps</label><div className="input-with-icon"><MapPin size={16} /><input id="mapsUrl" type="url" value={form.googleMapsUrl} onChange={(event) => updateForm("googleMapsUrl", event.target.value)} placeholder="https://maps.app.goo.gl/..." required /></div><small>Enlace que al que se redirige automáticamente con valoraciones de 4 y 5 estrellas.</small></div>
+                <section className="panel-card"><div className="panel-heading"><div><span className="step-number">01</span><h2>InformaciÃ³n de la pÃ¡gina</h2></div><span className="panel-hint">Visible para tus clientes</span></div>
+                  <div className="field"><label htmlFor="pageTitle">TÃ­tulo de la pÃ¡gina</label><input id="pageTitle" value={form.pageTitle} onChange={(event) => updateForm("pageTitle", event.target.value)} placeholder="Â¿Te gusta este lugar?" required maxLength={140} /></div>
+                  <div className="field"><label htmlFor="placeName">Nombre del lugar</label><input id="placeName" value={form.placeName} onChange={(event) => updateForm("placeName", event.target.value)} placeholder="PeluquerÃ­a Apollo" required maxLength={120} /></div>
+                  <div className="field"><label htmlFor="mapsUrl">Enlace de Google Maps</label><div className="input-with-icon"><MapPin size={16} /><input id="mapsUrl" type="url" value={form.googleMapsUrl} onChange={(event) => updateForm("googleMapsUrl", event.target.value)} placeholder="https://maps.app.goo.gl/..." required /></div><small>Enlace que al que se redirige automÃ¡ticamente con valoraciones de 4 y 5 estrellas.</small></div>
                 </section>
 
-                <section className="panel-card"><div className="panel-heading"><div><span className="step-number">02</span><h2>Imagen de fondo</h2></div><span className="panel-hint">JPG, PNG o WebP · máx. 30 MB</span></div>
+                <section className="panel-card"><div className="panel-heading"><div><span className="step-number">02</span><h2>Imagen de fondo</h2></div><span className="panel-hint">JPG, PNG o WebP Â· mÃ¡x. 30 MB</span></div>
                   <div className="background-editor">
                     <div className="background-preview" style={form.backgroundUrl ? { backgroundImage: `linear-gradient(180deg,rgba(8,10,8,.05),rgba(8,10,8,.58)),url("${form.backgroundUrl}")` } : undefined}>
-                      {!form.backgroundUrl && <><div className="preview-text"><span>{form.placeName || "Tu lugar"}</span><b>{form.pageTitle}</b></div><div className="preview-stars">-…-…-…-…-…</div></>}
-                      {uploadingTarget === "background" && <div className="upload-overlay"><LoaderCircle className="spin" size={20} /> Subiendo imagen…</div>}
+                      {!form.backgroundUrl && <><div className="preview-text"><span>{form.placeName || "Tu lugar"}</span><b>{form.pageTitle}</b></div><div className="preview-stars">-â€¦-â€¦-â€¦-â€¦-â€¦</div></>}
+                      {uploadingTarget === "background" && <div className="upload-overlay"><LoaderCircle className="spin" size={20} /> Subiendo imagenâ€¦</div>}
                     </div>
-                    <div className="background-controls"><div><b>{form.backgroundUrl ? "Fondo listo" : "Personaliza el Fondo de la página"}</b><p>La imagen se adapta a móviles y escritorio, con un desenfoque y viñeta suaves.</p></div>
+                    <div className="background-controls"><div><b>{form.backgroundUrl ? "Fondo listo" : "Personaliza el Fondo de la pÃ¡gina"}</b><p>La imagen se adapta a mÃ³viles y escritorio, con un desenfoque y viÃ±eta suaves.</p></div>
                       <label className={`upload-button ${uploading ? "disabled" : ""}`}><Upload size={15} /> {uploading ? "Subiendo..." : form.backgroundUrl ? "Cambiar imagen" : "Subir imagen"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={(event) => { void uploadBackground(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
                       {form.backgroundUrl && <button type="button" className="remove-background" onClick={removeBackground} disabled={saving}><Trash2 size={14} /> Quitar fondo</button>}
                     </div>
                   </div>
                 </section>
-                <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">03</span><h2>Menú / Catálogo</h2></div><BookOpen size={16} className="optional-icon" /></div>
-                  {form.menuButtons.map((button, index) => <div className="menu-button-editor" key={index}>{uploadingTarget === `menu-${index}` && <div className="catalog-upload-status" role="status"><LoaderCircle className="spin" size={16} /> Subiendo…</div>}<div className="field"><label>Nombre del botón</label><input value={button.label} maxLength={40} placeholder="Ver menú" onChange={(event) => void updateMenuButton(index, { label: event.target.value })} /></div><div className="field"><label>Tipo de contenido</label><select value={button.type} onChange={(event) => void updateMenuButton(index, { type: event.target.value as "pdf" | "images" | "link", url: "", path: "", images: [] })}><option value="pdf">PDF</option><option value="images">Imágenes</option><option value="link">Enlace externo</option></select></div>
+                <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">03</span><h2>MenÃº / CatÃ¡logo</h2></div><BookOpen size={16} className="optional-icon" /></div>
+                  {form.menuButtons.map((button, index) => <div className="menu-button-editor" key={index}>{uploadingTarget === `menu-${index}` && <div className="catalog-upload-status" role="status"><LoaderCircle className="spin" size={16} /> Subiendoâ€¦</div>}<div className="field"><label>Nombre del botÃ³n</label><input value={button.label} maxLength={40} placeholder="Ver menÃº" onChange={(event) => void updateMenuButton(index, { label: event.target.value })} /></div><div className="field"><label>Tipo de contenido</label><select value={button.type} onChange={(event) => void updateMenuButton(index, { type: event.target.value as "pdf" | "images" | "link", url: "", path: "", images: [] })}><option value="pdf">PDF</option><option value="images">ImÃ¡genes</option><option value="link">Enlace externo</option></select></div>
                     {button.type === "link" && <div className="field"><label>URL externa</label><input type="url" value={button.url} placeholder="https://..." onChange={(event) => void updateMenuButton(index, { url: event.target.value })} /></div>}
-                    {button.type === "pdf" && <div className="catalog-uploader"><div className="catalog-upload-copy"><FileText size={17} /><span><b>{button.path ? button.path.split("/").pop() : "Sube un archivo PDF"}</b><small>{button.path ? "PDF listo" : "Archivo PDF · máximo 30 MB"}</small></span></div><div className="catalog-file-actions">{button.url && <a href={button.url} target="_blank" rel="noopener noreferrer" className="text-action"><ExternalLink size={13} /> Vista previa</a>}<label className={`upload-button ${uploading ? "disabled" : ""}`}><Upload size={14} /> {button.url ? "Reemplazar PDF" : "Subir PDF"}<input type="file" accept="application/pdf,.pdf" disabled={uploading} onChange={(event) => { void uploadMenuFile(index, event.target.files); event.currentTarget.value = ""; }} /></label></div></div>}
-                    {button.type === "images" && <div className="catalog-uploader"><span>{button.images.length} / 20 imágenes</span><label className={`upload-button ${uploading || button.images.length >= 20 ? "disabled" : ""}`}><Upload size={14} /> Añadir imágenes<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={uploading || button.images.length >= 20} onChange={(event) => { void uploadMenuFile(index, event.target.files); event.currentTarget.value = ""; }} /></label><div className="catalog-thumbnails">{button.images.map((image, imageIndex) => <div key={image.path} className="catalog-thumbnail"><div className="catalog-thumbnail-image" style={{ backgroundImage: `url("${image.url}")` }} /><button type="button" className="remove-menu-image" aria-label="Quitar imagen" onClick={() => void updateMenuButton(index, { images: button.images.filter((_, i) => i !== imageIndex) })}><X size={14} /></button></div>)}</div></div>}
-                    {index === 1 && <button type="button" className="remove-menu-button" onClick={() => setForm((current) => ({ ...current, menuButtons: current.menuButtons.slice(0, 1) }))}><Trash2 size={13} /> Quitar botón</button>}</div>)}
-                  {form.menuButtons.length < 2 && <button type="button" className="add-menu-button" onClick={() => setForm((current) => ({ ...current, menuButtons: [...current.menuButtons, { label: "", type: "pdf", url: "", path: "", images: [] }] }))}><Plus size={14} /> + Añadir otro botón</button>}
+                    {button.type === "pdf" && <div className="catalog-uploader"><div className="catalog-upload-copy"><FileText size={17} /><span><b>{button.path ? button.path.split("/").pop() : "Sube un archivo PDF"}</b><small>{button.path ? "PDF listo" : "Archivo PDF Â· mÃ¡ximo 30 MB"}</small></span></div><div className="catalog-file-actions">{button.url && <a href={button.url} target="_blank" rel="noopener noreferrer" className="text-action"><ExternalLink size={13} /> Vista previa</a>}<label className={`upload-button ${uploading ? "disabled" : ""}`}><Upload size={14} /> {button.url ? "Reemplazar PDF" : "Subir PDF"}<input type="file" accept="application/pdf,.pdf" disabled={uploading} onChange={(event) => { void uploadMenuFile(index, event.target.files); event.currentTarget.value = ""; }} /></label></div></div>}
+                    {button.type === "images" && <div className="catalog-uploader"><span>{button.images.length} / 20 imÃ¡genes</span><label className={`upload-button ${uploading || button.images.length >= 20 ? "disabled" : ""}`}><Upload size={14} /> AÃ±adir imÃ¡genes<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={uploading || button.images.length >= 20} onChange={(event) => { void uploadMenuFile(index, event.target.files); event.currentTarget.value = ""; }} /></label><div className="catalog-thumbnails">{button.images.map((image, imageIndex) => <div key={image.path} className="catalog-thumbnail"><div className="catalog-thumbnail-image" style={{ backgroundImage: `url("${image.url}")` }} /><button type="button" className="remove-menu-image" aria-label="Quitar imagen" onClick={() => void updateMenuButton(index, { images: button.images.filter((_, i) => i !== imageIndex) })}><X size={14} /></button></div>)}</div></div>}
+                    {index === 1 && <button type="button" className="remove-menu-button" onClick={() => setForm((current) => ({ ...current, menuButtons: current.menuButtons.slice(0, 1) }))}><Trash2 size={13} /> Quitar botÃ³n</button>}</div>)}
+                  {form.menuButtons.length < 2 && <button type="button" className="add-menu-button" onClick={() => setForm((current) => ({ ...current, menuButtons: [...current.menuButtons, { label: "", type: "pdf", url: "", path: "", images: [] }] }))}><Plus size={14} /> + AÃ±adir otro botÃ³n</button>}
                 </section>
                 <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">04</span><h2>Wi-Fi del local</h2></div><Wifi size={16} className="optional-icon" /></div>
-                  <div className="field"><label htmlFor="wifiSsid">Nombre de la red (SSID)</label><input id="wifiSsid" value={form.wifiSsid} onChange={(event) => updateForm("wifiSsid", event.target.value)} maxLength={128} placeholder="Ej. Café Lumbre WiFi" /></div>
-                  <div className="field"><label htmlFor="wifiPassword">Contraseña</label><input id="wifiPassword" value={form.wifiPassword} onChange={(event) => updateForm("wifiPassword", event.target.value)} maxLength={256} placeholder="Déjalo vacío si es una red abierta" /></div>
-                  <p className="optional-description">La tarjeta Wi-Fi solo se mostrará si el nombre de la red tiene contenido.</p>
+                  <div className="field"><label htmlFor="wifiSsid">Nombre de la red (SSID)</label><input id="wifiSsid" value={form.wifiSsid} onChange={(event) => updateForm("wifiSsid", event.target.value)} maxLength={128} placeholder="Ej. CafÃ© Lumbre WiFi" /></div>
+                  <div className="field"><label htmlFor="wifiPassword">ContraseÃ±a</label><input id="wifiPassword" value={form.wifiPassword} onChange={(event) => updateForm("wifiPassword", event.target.value)} maxLength={256} placeholder="DÃ©jalo vacÃ­o si es una red abierta" /></div>
+                  <p className="optional-description">La tarjeta Wi-Fi solo se mostrarÃ¡ si el nombre de la red tiene contenido.</p>
                 </section>
                 <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">05</span><h2>Redes sociales</h2></div><ExternalLink size={16} className="optional-icon" /></div>
                   {([ ["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["tiktok", "TikTok"], ["youtube", "YouTube"] ] as const).map(([key, label]) => <div className="field" key={key}><label htmlFor={`social-${key}`}>{label}</label><input id={`social-${key}`} type="url" value={form.socialLinks?.[key] || ""} onChange={(event) => updateForm("socialLinks", { ...form.socialLinks, [key]: event.target.value })} placeholder="https://..." /></div>)}
-                  <p className="optional-description">Solo se mostrarán las redes con un enlace.</p>
+                  <p className="optional-description">Solo se mostrarÃ¡n las redes con un enlace.</p>
                 </section>
-                <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">06</span><h2>Enlace dinámico para tag NFC</h2></div><ExternalLink size={16} className="optional-icon" /></div>
-                  <div className="dynamic-url-input"><div className="field"><label htmlFor="dynamicRedirectUrl">Pegar enlace</label><input id="dynamicRedirectUrl" type="url" value={form.dynamicRedirectUrl} onChange={(event) => updateForm("dynamicRedirectUrl", event.target.value)} placeholder="https://..." /></div><button type="button" className="upload-button" onClick={() => void pasteDynamicUrl()}>Pegar</button></div>
-                  <div className="field"><label>Enlace dinámico generado</label><input readOnly value={form.dynamicRedirectToken ? `${origin}/n/${form.dynamicRedirectToken}` : "Se generará al guardar el cliente"} /></div>
-                  <div className="dynamic-link-actions"><button type="button" className="text-action" disabled={!form.dynamicRedirectToken} onClick={() => void copy(`${origin}/n/${form.dynamicRedirectToken}`)}><Copy size={13} /> Copiar enlace dinámico</button><button type="button" className="text-action" disabled={!form.dynamicRedirectToken} onClick={() => setQrValue(`${origin}/n/${form.dynamicRedirectToken}`)}><QrCode size={13} /> Generar QR</button></div>
-                </section>
-                <div className="save-row"><span>Los cambios se publican al guardar.</span><div className="save-row-actions">{notice && !error && <span className="save-confirmation" role="status">{notice}</span>}<button className="primary-button" type="submit" disabled={saving || uploading}><Save size={16} />{saving ? "Guardando..." : "Guardar página"}</button></div></div>
+                <div className="save-row"><span>Los cambios se publican al guardar.</span><div className="save-row-actions">{notice && !error && <span className="save-confirmation" role="status">{notice}</span>}<button className="primary-button" type="submit" disabled={saving || uploading}><Save size={16} />{saving ? "Guardando..." : "Guardar pÃ¡gina"}</button></div></div>
               </div>
 
-              <div className="links-column"><section id="panel-card-share" className="panel-card share-card"><div className="panel-heading"><div><span className="step-number">03</span><h2>Listo para compartir</h2></div></div><p className="share-intro">Añade el enlace a tu tag NFC, imprímelo como QR o envíalo por mensaje.</p>
+              <div className="links-column"><section id="panel-card-share" className="panel-card share-card"><div className="panel-heading"><div><span className="step-number">03</span><h2>Listo para compartir</h2></div></div><p className="share-intro">AÃ±ade el enlace a tu tag NFC, imprÃ­melo como QR o envÃ­alo por mensaje.</p>
                   <ShareLink label="Enlace para el tag NFC" url={reviewUrl} onCopy={copy} onQr={setQrValue} />
                   <ShareLink label="Comentarios privados" url={privateUrl} onCopy={copy} onQr={setQrValue} />
                   {form.googleMapsUrl && <a className="maps-shortcut" href={form.googleMapsUrl} target="_blank" rel="noreferrer"><MapPin size={16} /><span><b>Abrir Google Maps</b><small>Ver perfil del lugar</small></span><ArrowUpRight size={15} /></a>}
@@ -487,18 +531,20 @@ export function AdminDashboard() {
               </div>
             </form>
           </>}
+          </>}
+          {activeModule === "links" && <>{(error || notice) && <div className={`toast ${error ? "toast-error" : "toast-success"}`}><span>{error || notice}</span><button onClick={() => { setError(""); setNotice(""); }}><X size={16} /></button></div>}<div className="page-heading dynamic-links-heading"><div className="page-heading-copy"><div className="eyebrow">MÃ“DULO INDEPENDIENTE</div><h1>Enlaces dinÃ¡micos</h1><p>Crea redirecciones reutilizables para tags NFC, cÃ³digos QR y otros materiales. Puedes cambiar el destino mÃ¡s adelante.</p></div><span className="dynamic-link-count"><Link2 size={15} /> {dynamicLinks.length} {dynamicLinks.length === 1 ? "enlace" : "enlaces"}</span></div><form className="panel-card dynamic-link-create" onSubmit={createDynamicLink}><div className="panel-heading"><div><span className="step-number"><Plus size={14} /></span><h2>Crear enlace</h2></div><span className="panel-hint">El nombre es opcional</span></div><div className="dynamic-link-create-fields"><div className="field"><label htmlFor="new-link-label">Nombre / etiqueta</label><input id="new-link-label" value={newLink.label} maxLength={80} onChange={(event) => setNewLink((current) => ({ ...current, label: event.target.value }))} placeholder="Ej. MenÃº de otoÃ±o" /></div><div className="field"><label htmlFor="new-link-target">Ruta de destino</label><input id="new-link-target" type="url" value={newLink.targetUrl} required onChange={(event) => setNewLink((current) => ({ ...current, targetUrl: event.target.value }))} placeholder="https://..." /></div><button className="primary-button" type="submit" disabled={saving}><Plus size={15} /> Crear enlace</button></div></form><div className="dynamic-link-list">{dynamicLinks.length === 0 ? <div className="panel-card dynamic-links-empty"><div className="empty-icon"><Link2 size={22} /></div><h2>AÃºn no hay enlaces</h2><p>Crea tu primer enlace dinÃ¡mico arriba. TendrÃ¡ una URL propia y podrÃ¡s cambiar su destino cuando quieras.</p></div> : dynamicLinks.map((link) => { const draft = linkDrafts[link.id] || { label: link.label, targetUrl: link.targetUrl }; const publicUrl = `${origin}/n/${link.id}`; const changed = draft.label !== link.label || draft.targetUrl !== link.targetUrl; return <article className="panel-card dynamic-link-card" key={link.id}><div className="dynamic-link-card-top"><div className="dynamic-link-identity"><span className="dynamic-link-icon"><Link2 size={16} /></span><div><h2>{draft.label.trim() || "Enlace sin nombre"}</h2><small>{publicUrl}</small></div></div><a className="dynamic-open-button" href={publicUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Abrir</a></div><div className="dynamic-link-card-fields"><div className="field"><label htmlFor={`label-${link.id}`}>Nombre / etiqueta (opcional)</label><input id={`label-${link.id}`} value={draft.label} maxLength={80} onChange={(event) => setLinkDrafts((current) => ({ ...current, [link.id]: { ...draft, label: event.target.value } }))} placeholder="Ej. MenÃº de otoÃ±o" /></div><div className="field"><label htmlFor={`target-${link.id}`}>Ruta de destino</label><input id={`target-${link.id}`} type="url" value={draft.targetUrl} onChange={(event) => setLinkDrafts((current) => ({ ...current, [link.id]: { ...draft, targetUrl: event.target.value } }))} placeholder="https://..." /></div></div><div className="dynamic-link-card-actions"><button type="button" className="text-action" onClick={() => void copy(publicUrl)}><Copy size={13} /> Copiar enlace</button><button type="button" className="text-action" onClick={() => setQrValue(publicUrl)}><QrCode size={13} /> Generar QR</button><button type="button" className={`dynamic-save-button ${changed ? "has-changes" : ""}`} disabled={!changed || saving} onClick={() => void saveDynamicLink(link.id)}><Save size={14} /> Editar y guardar</button><button type="button" className="dynamic-remove-button" disabled={saving} onClick={() => void deleteDynamicLink(link.id)}><Trash2 size={14} /> Eliminar</button></div></article>; })}</div></>}
         </div>
       </section>
 
-      {creating && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setCreating(false)}><form className="create-modal" onSubmit={createClient}><button type="button" className="modal-close" onClick={() => setCreating(false)}><X size={18} /></button><div className="eyebrow">NUEVO ESPACIO</div><h2>Una nueva experiencia<br />empieza aquí.</h2><p>Cuéntanos el nombre del lugar. Podrás ajustar su enlace antes de crear la página.</p><div className="field"><label htmlFor="new-name">Nombre del lugar</label><input id="new-name" autoFocus value={newName} onChange={(event) => { const name = event.target.value; setNewName(name); if (!slugEdited) setNewSlug(slugify(name)); }} placeholder="Ej. Café Lumbre" required maxLength={120} /></div><div className="field"><label htmlFor="new-slug">Enlace personalizado</label><div className="slug-input"><span>/resenas/</span><input id="new-slug" value={newSlug} onChange={(event) => { setSlugEdited(true); setNewSlug(slugify(event.target.value)); }} placeholder="cafe-lumbre" required maxLength={70} /></div><small>Solo letras minúsculas, números y guiones.</small></div>{error && <div className="inline-error">{error}</div>}<button className="primary-button modal-submit" type="submit" disabled={saving}><Plus size={16} />{saving ? "Creando…" : "Crear página"}</button></form></div>}
-      {confirmDelete && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setConfirmDelete(false)}><div className="confirm-delete-modal"><div className="eyebrow">ELIMINAR CLIENTE</div><h2>¿De verdad quieres eliminar este cliente?</h2><p>{form.placeName}</p><div className="confirm-delete-actions"><button type="button" onClick={() => setConfirmDelete(false)}>Cancelar</button><button type="button" onClick={deleteClient} disabled={saving}>{saving ? "Eliminando..." : "Eliminar"}</button></div></div></div>}
-      {qrValue && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setQrValue("")}><div className="qr-modal"><button type="button" className="modal-close" onClick={() => setQrValue("")}><X size={18} /></button><div className="eyebrow">ESCANEA Y COMPARTE</div><h2>QR enlazado</h2>{qrDataUrl ? <Image src={qrDataUrl} alt="Código QR del enlace" width={205} height={205} unoptimized /> : <div className="qr-loading"><LoaderCircle className="spin" size={22} /></div>}<p>Descarga el código o escanéalo con la cámara de tu teléfono.</p><a className={`primary-button qr-download ${!qrDataUrl ? "disabled-download" : ""}`} href={qrDataUrl || undefined} download="tu-opinion-qr.png"><QrCode size={16} /> Descargar código QR</a></div></div>}
+      {creating && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setCreating(false)}><form className="create-modal" onSubmit={createClient}><button type="button" className="modal-close" onClick={() => setCreating(false)}><X size={18} /></button><div className="eyebrow">NUEVO ESPACIO</div><h2>Una nueva experiencia<br />empieza aquÃ­.</h2><p>CuÃ©ntanos el nombre del lugar. PodrÃ¡s ajustar su enlace antes de crear la pÃ¡gina.</p><div className="field"><label htmlFor="new-name">Nombre del lugar</label><input id="new-name" autoFocus value={newName} onChange={(event) => { const name = event.target.value; setNewName(name); if (!slugEdited) setNewSlug(slugify(name)); }} placeholder="Ej. CafÃ© Lumbre" required maxLength={120} /></div><div className="field"><label htmlFor="new-slug">Enlace personalizado</label><div className="slug-input"><span>/resenas/</span><input id="new-slug" value={newSlug} onChange={(event) => { setSlugEdited(true); setNewSlug(slugify(event.target.value)); }} placeholder="cafe-lumbre" required maxLength={70} /></div><small>Solo letras minÃºsculas, nÃºmeros y guiones.</small></div>{error && <div className="inline-error">{error}</div>}<button className="primary-button modal-submit" type="submit" disabled={saving}><Plus size={16} />{saving ? "Creandoâ€¦" : "Crear pÃ¡gina"}</button></form></div>}
+      {confirmDelete && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setConfirmDelete(false)}><div className="confirm-delete-modal"><div className="eyebrow">ELIMINAR CLIENTE</div><h2>Â¿De verdad quieres eliminar este cliente?</h2><p>{form.placeName}</p><div className="confirm-delete-actions"><button type="button" onClick={() => setConfirmDelete(false)}>Cancelar</button><button type="button" onClick={deleteClient} disabled={saving}>{saving ? "Eliminando..." : "Eliminar"}</button></div></div></div>}
+      {qrValue && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setQrValue("")}><div className="qr-modal"><button type="button" className="modal-close" onClick={() => setQrValue("")}><X size={18} /></button><div className="eyebrow">ESCANEA Y COMPARTE</div><h2>QR enlazado</h2>{qrDataUrl ? <Image src={qrDataUrl} alt="CÃ³digo QR del enlace" width={205} height={205} unoptimized /> : <div className="qr-loading"><LoaderCircle className="spin" size={22} /></div>}<p>Descarga el cÃ³digo o escanÃ©alo con la cÃ¡mara de tu telÃ©fono.</p><a className={`primary-button qr-download ${!qrDataUrl ? "disabled-download" : ""}`} href={qrDataUrl || undefined} download="tu-opinion-qr.png"><QrCode size={16} /> Descargar cÃ³digo QR</a></div></div>}
     </main>
   );
 }
 
 function ShareLink({ label, url, onCopy, onQr }: { label: string; url: string; onCopy: (value: string) => void; onQr: (value: string) => void }) {
-  return <div className="share-link"><label>{label}</label><div className="share-url"><span>{url || "Guarda la página para generar el enlace"}</span></div><div className="share-actions"><button type="button" disabled={!url} className="share-copy-action" onClick={() => onCopy(url)}><Copy size={13} /> Copiar</button><a href={url || undefined} target="_blank" rel="noreferrer" className={!url ? "disabled-link" : ""}><ExternalLink size={13} /> Abrir</a><button type="button" disabled={!url} onClick={() => onQr(url)}><QrCode size={13} /> Generar QR</button></div></div>;
+  return <div className="share-link"><label>{label}</label><div className="share-url"><span>{url || "Guarda la pÃ¡gina para generar el enlace"}</span></div><div className="share-actions"><button type="button" disabled={!url} className="share-copy-action" onClick={() => onCopy(url)}><Copy size={13} /> Copiar</button><a href={url || undefined} target="_blank" rel="noreferrer" className={!url ? "disabled-link" : ""}><ExternalLink size={13} /> Abrir</a><button type="button" disabled={!url} onClick={() => onQr(url)}><QrCode size={13} /> Generar QR</button></div></div>;
 }
 
 function GoogleGlyph() {
