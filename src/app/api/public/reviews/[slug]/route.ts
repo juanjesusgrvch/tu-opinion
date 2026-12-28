@@ -1,7 +1,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { z } from "zod";
 import { adminDb } from "@/lib/firebase-admin";
-import { normalizeSocialLinks } from "@/lib/client-utils";
+import { DEFAULT_BUTTON_COLOR, normalizeSocialLinks } from "@/lib/client-utils";
 
 const reviewSchema = z.object({
   stars: z.number().int().min(1).max(3),
@@ -23,10 +23,14 @@ export async function GET(_request: Request, context: Context) {
       backgroundUrl: data.backgroundUrl,
       menuButtons: (Array.isArray(data.menuButtons) ? data.menuButtons : []).map((button) => ({
         ...button,
+        color: button?.color || DEFAULT_BUTTON_COLOR,
         images: Array.isArray(button?.images) ? button.images : [],
       })),
       wifiSsid: data.wifiSsid || "",
       wifiPassword: data.wifiPassword || "",
+      bankAlias: data.bankAlias || "",
+      wifiButtonColor: data.wifiButtonColor || DEFAULT_BUTTON_COLOR,
+      aliasButtonColor: data.aliasButtonColor || DEFAULT_BUTTON_COLOR,
       socialLinks: normalizeSocialLinks(data.socialLinks),
     },
   }, { headers: { "Cache-Control": "no-store" } });

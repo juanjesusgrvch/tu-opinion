@@ -9,7 +9,7 @@ import {
   LoaderCircle, LogOut, MapPin, Menu, PanelLeftClose, PanelLeftOpen,
   Plus, QrCode, Save, Trash2, Upload, Wifi, X,
 } from "lucide-react";
-import { authenticatedFetch, slugify, type ClientRecord } from "@/lib/client-utils";
+import { authenticatedFetch, DEFAULT_BUTTON_COLOR, slugify, type ClientRecord } from "@/lib/client-utils";
 import { firebaseAuth, googleProvider, isFirebaseConfigured } from "@/lib/firebase-client";
 
 type UploadResourceType = "image" | "raw";
@@ -78,7 +78,7 @@ function getServerSidebarCollapsedSnapshot() {
 
 const emptyClient = (slug = ""): ClientRecord => ({
   slug, placeName: "", pageTitle: "¿Te gusta este lugar?", googleMapsUrl: "",
-  backgroundUrl: "", backgroundPath: "", menuButtons: [], wifiSsid: "", wifiPassword: "", socialLinks: {},
+  backgroundUrl: "", backgroundPath: "", menuButtons: [], wifiSsid: "", wifiPassword: "", bankAlias: "", wifiButtonColor: DEFAULT_BUTTON_COLOR, aliasButtonColor: DEFAULT_BUTTON_COLOR, socialLinks: {},
   privateCommentsToken: "", dynamicRedirectToken: "", dynamicRedirectUrl: "", createdAt: null, updatedAt: null,
 });
 
@@ -271,7 +271,8 @@ export function AdminDashboard() {
         body: JSON.stringify({
           placeName: form.placeName, pageTitle: form.pageTitle, googleMapsUrl: form.googleMapsUrl,
           backgroundUrl: form.backgroundUrl, backgroundPath: form.backgroundPath,
-          menuButtons: form.menuButtons, wifiSsid: form.wifiSsid, wifiPassword: form.wifiPassword,
+          menuButtons: form.menuButtons, wifiSsid: form.wifiSsid, wifiPassword: form.wifiPassword, bankAlias: form.bankAlias,
+          wifiButtonColor: form.wifiButtonColor, aliasButtonColor: form.aliasButtonColor,
           socialLinks: form.socialLinks || {},
           dynamicRedirectUrl: form.dynamicRedirectUrl,
         }),
@@ -504,20 +505,26 @@ export function AdminDashboard() {
                   </div>
                 </section>
                 <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">03</span><h2>Menú / Catálogo</h2></div><BookOpen size={16} className="optional-icon" /></div>
-                  {form.menuButtons.map((button, index) => <div className="menu-button-editor" key={index}>{uploadingTarget === `menu-${index}` && <div className="catalog-upload-status" role="status"><LoaderCircle className="spin" size={16} /> Subiendo…</div>}<div className="field"><label>Nombre del botón</label><input value={button.label} maxLength={40} placeholder="Ver menú" onChange={(event) => void updateMenuButton(index, { label: event.target.value })} /></div><div className="field"><label>Tipo de contenido</label><select value={button.type} onChange={(event) => void updateMenuButton(index, { type: event.target.value as "pdf" | "images" | "link", url: "", path: "", images: [] })}><option value="pdf">PDF</option><option value="images">Imágenes</option><option value="link">Enlace externo</option></select></div>
+                    {form.menuButtons.map((button, index) => <div className="menu-button-editor" key={index}>{uploadingTarget === `menu-${index}` && <div className="catalog-upload-status" role="status"><LoaderCircle className="spin" size={16} /> Subiendo…</div>}<div className="field"><label>Nombre del botón</label><input value={button.label} maxLength={40} placeholder="Ver menú" onChange={(event) => void updateMenuButton(index, { label: event.target.value })} /></div><div className="field"><label>Color del botón</label><div className="color-picker-field"><input aria-label={`Color del botón ${index + 1}`} type="color" value={button.color || DEFAULT_BUTTON_COLOR} onChange={(event) => void updateMenuButton(index, { color: event.target.value })} /><span>{button.color || DEFAULT_BUTTON_COLOR}</span></div></div><div className="field"><label>Tipo de contenido</label><select value={button.type} onChange={(event) => void updateMenuButton(index, { type: event.target.value as "pdf" | "images" | "link", url: "", path: "", images: [] })}><option value="pdf">PDF</option><option value="images">Imágenes</option><option value="link">Enlace externo</option></select></div>
                     {button.type === "link" && <div className="field"><label>URL externa</label><input type="url" value={button.url} placeholder="https://..." onChange={(event) => void updateMenuButton(index, { url: event.target.value })} /></div>}
                     {button.type === "pdf" && <div className="catalog-uploader"><div className="catalog-upload-copy"><FileText size={17} /><span><b>{button.path ? button.path.split("/").pop() : "Sube un archivo PDF"}</b><small>{button.path ? "PDF listo" : "Archivo PDF · máximo 30 MB"}</small></span></div><div className="catalog-file-actions">{button.url && <a href={button.url} target="_blank" rel="noopener noreferrer" className="text-action"><ExternalLink size={13} /> Vista previa</a>}<label className={`upload-button ${uploading ? "disabled" : ""}`}><Upload size={14} /> {button.url ? "Reemplazar PDF" : "Subir PDF"}<input type="file" accept="application/pdf,.pdf" disabled={uploading} onChange={(event) => { void uploadMenuFile(index, event.target.files); event.currentTarget.value = ""; }} /></label></div></div>}
                     {button.type === "images" && <div className="catalog-uploader"><span>{button.images.length} / 20 imágenes</span><label className={`upload-button ${uploading || button.images.length >= 20 ? "disabled" : ""}`}><Upload size={14} /> Añadir imágenes<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={uploading || button.images.length >= 20} onChange={(event) => { void uploadMenuFile(index, event.target.files); event.currentTarget.value = ""; }} /></label><div className="catalog-thumbnails">{button.images.map((image, imageIndex) => <div key={image.path} className="catalog-thumbnail"><div className="catalog-thumbnail-image" style={{ backgroundImage: `url("${image.url}")` }} /><button type="button" className="remove-menu-image" aria-label="Quitar imagen" onClick={() => void updateMenuButton(index, { images: button.images.filter((_, i) => i !== imageIndex) })}><X size={14} /></button></div>)}</div></div>}
                     {index === 1 && <button type="button" className="remove-menu-button" onClick={() => setForm((current) => ({ ...current, menuButtons: current.menuButtons.slice(0, 1) }))}><Trash2 size={13} /> Quitar botón</button>}</div>)}
-                  {form.menuButtons.length < 2 && <button type="button" className="add-menu-button" onClick={() => setForm((current) => ({ ...current, menuButtons: [...current.menuButtons, { label: "", type: "pdf", url: "", path: "", images: [] }] }))}><Plus size={14} /> + Añadir otro botón</button>}
+                  {form.menuButtons.length < 2 && <button type="button" className="add-menu-button" onClick={() => setForm((current) => ({ ...current, menuButtons: [...current.menuButtons, { label: "", type: "pdf", url: "", path: "", images: [], color: DEFAULT_BUTTON_COLOR }] }))}><Plus size={14} /> + Añadir otro botón</button>}
                 </section>
                 <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">04</span><h2>Wi-Fi del local</h2></div><Wifi size={16} className="optional-icon" /></div>
                   <div className="field"><label htmlFor="wifiSsid">Nombre de la red (SSID)</label><input id="wifiSsid" value={form.wifiSsid} onChange={(event) => updateForm("wifiSsid", event.target.value)} maxLength={128} placeholder="Ej. Café Lumbre WiFi" /></div>
                   <div className="field"><label htmlFor="wifiPassword">Contraseña</label><input id="wifiPassword" value={form.wifiPassword} onChange={(event) => updateForm("wifiPassword", event.target.value)} maxLength={256} placeholder="Déjalo vacío si es una red abierta" /></div>
+                  <div className="field"><label htmlFor="wifiButtonColor">Color del botón para copiar</label><div className="color-picker-field"><input id="wifiButtonColor" type="color" value={form.wifiButtonColor || DEFAULT_BUTTON_COLOR} onChange={(event) => updateForm("wifiButtonColor", event.target.value)} /><span>{form.wifiButtonColor || DEFAULT_BUTTON_COLOR}</span></div></div>
                   <p className="optional-description">La tarjeta Wi-Fi solo se mostrará si el nombre de la red tiene contenido.</p>
                 </section>
-                <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">05</span><h2>Redes sociales</h2></div><ExternalLink size={16} className="optional-icon" /></div>
-                  {([ ["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["tiktok", "TikTok"], ["youtube", "YouTube"] ] as const).map(([key, label]) => <div className="field" key={key}><label htmlFor={`social-${key}`}>{label}</label><input id={`social-${key}`} type="url" value={form.socialLinks?.[key] || ""} onChange={(event) => updateForm("socialLinks", { ...form.socialLinks, [key]: event.target.value })} placeholder="https://..." /></div>)}
+                <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">05</span><h2>Alias para transferencias</h2></div><Copy size={16} className="optional-icon" /></div>
+                  <div className="field"><label htmlFor="bankAlias">Alias bancario</label><input id="bankAlias" value={form.bankAlias} onChange={(event) => updateForm("bankAlias", event.target.value)} maxLength={80} placeholder="Ej. cafe.lumbre.pagos" /></div>
+                  <div className="field"><label htmlFor="aliasButtonColor">Color del botón para copiar</label><div className="color-picker-field"><input id="aliasButtonColor" type="color" value={form.aliasButtonColor || DEFAULT_BUTTON_COLOR} onChange={(event) => updateForm("aliasButtonColor", event.target.value)} /><span>{form.aliasButtonColor || DEFAULT_BUTTON_COLOR}</span></div></div>
+                  <p className="optional-description">La tarjeta del alias aparecerá en la página si agregas un alias.</p>
+                </section>
+                <section className="panel-card optional-panel"><div className="panel-heading"><div><span className="step-number">06</span><h2>Redes sociales</h2></div><ExternalLink size={16} className="optional-icon" /></div>
+                  {([ ["instagram", "Instagram"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"], ["tiktok", "TikTok"], ["youtube", "YouTube"], ["whatsapp", "WhatsApp"] ] as const).map(([key, label]) => <div className="field" key={key}><label htmlFor={`social-${key}`}>{label}</label><input id={`social-${key}`} type="url" value={form.socialLinks?.[key] || ""} onChange={(event) => updateForm("socialLinks", { ...form.socialLinks, [key]: event.target.value })} placeholder="https://..." /></div>)}
                   <p className="optional-description">Solo se mostrarán las redes con un enlace.</p>
                 </section>
                 <div className="save-row"><span>Los cambios se publican al guardar.</span><div className="save-row-actions">{notice && !error && <span className="save-confirmation" role="status">{notice}</span>}<button className="primary-button" type="submit" disabled={saving || uploading}><Save size={16} />{saving ? "Guardando..." : "Guardar página"}</button></div></div>
